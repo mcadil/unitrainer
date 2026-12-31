@@ -83,7 +83,7 @@ impl IntervalsIcuConnector {
         fit_bytes: &[u8],
     ) -> Result<IntervalsUploadResult, ConnectorError> {
         let (boundary, body) = build_multipart_body(
-            "----CyklotrenazerIntervalsBoundary",
+            "----UniTrainerIntervalsBoundary",
             &[],
             "file",
             filename,

@@ -71,7 +71,7 @@ pub fn build_multipart_body(
 ) -> (String, Vec<u8>) {
     let mut boundary = sanitize_multipart_token(base_boundary);
     if boundary.is_empty() {
-        boundary = "----CyklotrenazerBoundary".into();
+        boundary = "----UniTrainerBoundary".into();
     }
     while bytes_contain(file_bytes, boundary.as_bytes())
         || fields.iter().any(|(_, v)| v.contains(&boundary))

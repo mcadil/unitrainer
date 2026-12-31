@@ -143,7 +143,7 @@ pub fn encode_fit_activity(ride: &RecordedRide) -> Result<Vec<u8>, ExportError> 
     data.push(LOCAL_FILE_ID);
     data.push(4); // activity
     data.extend_from_slice(&255u16.to_le_bytes()); // development manufacturer ID
-    data.extend_from_slice(&1u16.to_le_bytes()); // Cyklotrenazer product ID
+    data.extend_from_slice(&1u16.to_le_bytes()); // UniTrainer product ID
     data.extend_from_slice(&1_234_567u32.to_le_bytes());
     data.extend_from_slice(&start_ts.to_le_bytes());
 

@@ -1,7 +1,7 @@
 import 'dart:io';
 
 /// Single-source-of-truth cross-platform build, check, and staging tool for
-/// Cyklotrenazer (Windows, Linux, macOS, Android, iOS).
+/// UniTrainer (Windows, Linux, macOS, Android, iOS).
 ///
 /// Uses only `dart:io` so it runs directly via `dart run tool/build.dart`,
 /// `./build.sh`, or `.\build.ps1` without requiring a root `pubspec.yaml`.
@@ -166,7 +166,7 @@ String joinPath(List<String> segments) =>
 void printUsage({IOSink? sink}) {
   final out = sink ?? stdout;
   out.writeln('''
-Cyklotrenazer Universal Build Script
+UniTrainer Universal Build Script
 
 Usage:
   ./build.sh [command] [flags]      (Linux / macOS)
@@ -227,12 +227,12 @@ class BuildRunner {
     required bool isMacOS,
   }) {
     if (isWindows) {
-      return 'cyklotrenazer_ffi.dll';
+      return 'unitrainer_ffi.dll';
     }
     if (isMacOS) {
-      return 'libcyklotrenazer_ffi.dylib';
+      return 'libunitrainer_ffi.dylib';
     }
-    return 'libcyklotrenazer_ffi.so';
+    return 'libunitrainer_ffi.so';
   }
 
   Future<void> execute() async {
@@ -257,7 +257,7 @@ class BuildRunner {
   }
 
   Future<void> _runDoctor() async {
-    stdout.writeln('=== Cyklotrenazer Doctor ===');
+    stdout.writeln('=== UniTrainer Doctor ===');
     stdout.writeln(
       'Host:       ${Platform.operatingSystem} (${Platform.version.split(' ').first})',
     );
@@ -380,7 +380,7 @@ class BuildRunner {
     }
 
     if (!options.skipFlutter) {
-      final ffiEnv = {'CYKLOTRENAZER_FFI_LIB': hostFfiPath};
+      final ffiEnv = {'UNITRAINER_FFI_LIB': hostFfiPath};
       await _runStep(
         'Fetch Flutter packages',
         'flutter',
@@ -412,19 +412,19 @@ class BuildRunner {
         await _buildDesktopTarget(
           osLabel: 'windows',
           requiredHost: Platform.isWindows,
-          libraryName: 'cyklotrenazer_ffi.dll',
+          libraryName: 'unitrainer_ffi.dll',
         );
       case 'linux':
         await _buildDesktopTarget(
           osLabel: 'linux',
           requiredHost: Platform.isLinux,
-          libraryName: 'libcyklotrenazer_ffi.so',
+          libraryName: 'libunitrainer_ffi.so',
         );
       case 'macos':
         await _buildDesktopTarget(
           osLabel: 'macos',
           requiredHost: Platform.isMacOS,
-          libraryName: 'libcyklotrenazer_ffi.dylib',
+          libraryName: 'libunitrainer_ffi.dylib',
         );
       case 'android-apk':
         await _buildAndroidTarget(isBundle: false);
@@ -726,7 +726,7 @@ class BuildRunner {
         'flutter',
         args,
         workingDirectory: appDir,
-        environment: {'CYKLOTRENAZER_FFI_LIB': hostFfiPath},
+        environment: {'UNITRAINER_FFI_LIB': hostFfiPath},
       );
     }
   }

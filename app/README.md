@@ -1,4 +1,4 @@
-# cyklotrenazer_app
+# unitrainer_app
 
 A new Flutter project.
 

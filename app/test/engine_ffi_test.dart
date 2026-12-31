@@ -1,14 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:cyklotrenazer_app/bridge/engine_ffi.dart';
-import 'package:cyklotrenazer_app/data/sample_routes.dart';
-import 'package:cyklotrenazer_app/features/sync/sync_screen.dart';
-import 'package:cyklotrenazer_app/models/ride_models.dart';
+import 'package:unitrainer_app/bridge/engine_ffi.dart';
+import 'package:unitrainer_app/data/sample_routes.dart';
+import 'package:unitrainer_app/features/sync/sync_screen.dart';
+import 'package:unitrainer_app/models/ride_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 String _resolveLibraryPath() {
-  final path = CyklotrenazerEngine.resolveDesktopDevLibraryPath();
+  final path = UniTrainerEngine.resolveDesktopDevLibraryPath();
   expect(
     path,
     isNotNull,
@@ -23,10 +23,10 @@ String _resolveLibraryPath() {
 }
 
 void main() {
-  late CyklotrenazerEngine engine;
+  late UniTrainerEngine engine;
 
   setUp(() {
-    engine = CyklotrenazerEngine.open(libraryPath: _resolveLibraryPath());
+    engine = UniTrainerEngine.open(libraryPath: _resolveLibraryPath());
   });
 
   tearDown(() {
@@ -35,25 +35,25 @@ void main() {
 
   test('resolves expected FFI library names for Windows, macOS, and Linux', () {
     expect(
-      CyklotrenazerEngine.platformLibraryFileName(
+      UniTrainerEngine.platformLibraryFileName(
         isWindows: true,
         isMacOS: false,
       ),
-      'cyklotrenazer_ffi.dll',
+      'unitrainer_ffi.dll',
     );
     expect(
-      CyklotrenazerEngine.platformLibraryFileName(
+      UniTrainerEngine.platformLibraryFileName(
         isWindows: false,
         isMacOS: true,
       ),
-      'libcyklotrenazer_ffi.dylib',
+      'libunitrainer_ffi.dylib',
     );
     expect(
-      CyklotrenazerEngine.platformLibraryFileName(
+      UniTrainerEngine.platformLibraryFileName(
         isWindows: false,
         isMacOS: false,
       ),
-      'libcyklotrenazer_ffi.so',
+      'libunitrainer_ffi.so',
     );
   });
 
@@ -79,7 +79,7 @@ void main() {
       throwsA(isA<EngineFfiException>()),
     );
 
-    final local = CyklotrenazerEngine.open(libraryPath: _resolveLibraryPath());
+    final local = UniTrainerEngine.open(libraryPath: _resolveLibraryPath());
     local.dispose();
     local.dispose(); // idempotent
     expect(() => local.version, throwsA(isA<EngineFfiException>()));
@@ -287,15 +287,15 @@ void main() {
   );
 
   test('resolves bundled desktop FFI library relative to executable', () {
-    final tempDir = Directory.systemTemp.createTempSync('cyklo_bundle_test_');
+    final tempDir = Directory.systemTemp.createTempSync('unitrainer_bundle_test_');
     addTearDown(() => tempDir.deleteSync(recursive: true));
 
     final sep = Platform.pathSeparator;
-    final fakeExe = '${tempDir.path}${sep}cyklotrenazer_app.exe';
-    final winDll = File('${tempDir.path}${sep}cyklotrenazer_ffi.dll')
+    final fakeExe = '${tempDir.path}${sep}unitrainer_app.exe';
+    final winDll = File('${tempDir.path}${sep}unitrainer_ffi.dll')
       ..writeAsStringSync('stub');
     expect(
-      CyklotrenazerEngine.resolveBundledDesktopLibraryPath(
+      UniTrainerEngine.resolveBundledDesktopLibraryPath(
         executablePath: fakeExe,
         isWindows: true,
         isMacOS: false,
@@ -305,12 +305,12 @@ void main() {
     );
 
     final linuxSo =
-        File('${tempDir.path}${sep}lib${sep}libcyklotrenazer_ffi.so')
+        File('${tempDir.path}${sep}lib${sep}libunitrainer_ffi.so')
           ..createSync(recursive: true)
           ..writeAsStringSync('stub');
     expect(
-      CyklotrenazerEngine.resolveBundledDesktopLibraryPath(
-        executablePath: '${tempDir.path}${sep}cyklotrenazer_app',
+      UniTrainerEngine.resolveBundledDesktopLibraryPath(
+        executablePath: '${tempDir.path}${sep}unitrainer_app',
         isWindows: false,
         isMacOS: false,
         isLinux: true,
@@ -319,7 +319,7 @@ void main() {
     );
 
     expect(
-      CyklotrenazerEngine.resolveBundledDesktopLibraryPath(
+      UniTrainerEngine.resolveBundledDesktopLibraryPath(
         executablePath: '${tempDir.path}${sep}missing${sep}app',
         isWindows: true,
         isMacOS: false,

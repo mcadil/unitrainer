@@ -1,16 +1,16 @@
-# Cyklotrenazer
+# UniTrainer
 
-Cyklotrenazer is a cross-platform indoor cycling trainer application engineered with a **Rust simulation and protocol core** and a **Flutter** UI shell (Wave 1B), targeting Linux, macOS, Windows, iOS, and Android.
+UniTrainer is a cross-platform indoor cycling trainer application engineered with a **Rust simulation and protocol core** and a **Flutter** UI shell (Wave 1B), targeting Linux, macOS, Windows, iOS, and Android.
 
 Its design prioritizes realistic, nausea-free gradient transitions, strict cycling physics, self-contained protocol and file codecs (FTMS, Tacx FE-C, BLE sensors, FIT 2.0, GPX 1.1, `.zwo`, `.mrc`), structured workouts and FTP tests, and hardware extensibility (smart bike pitch actuators and closed-loop thermal fans).
 
 ## Architecture Overview
 
-Cyklotrenazer follows a hexagonal architecture:
+UniTrainer follows a hexagonal architecture:
 
 - **Core Rust Workspace (`rust/`)**: Pure domain logic, route conditioning, physics, jerk-limited S-curve gradient shaping, workout/FTP test player, BLE/FTMS protocol codecs, FIT 2.0/GPX 1.1 exporters, cloud connector clients, virtual hardware harness, session runtime, and a panic-safe C-ABI boundary (`app-ffi`).
 - **Platform Adapters (traits)**: `GattTransport` (plugged into `universal_ble` on Flutter or `VirtualTrainer` in tests) and `HttpClient` (plugged into platform HTTP or mock clients in tests).
-- **Flutter Shell (`app/`)**: Connects to `cyklotrenazer_ffi` via `dart:ffi`, uses custom high-contrast route/elevation/workout painters across 4 responsive tabs (`Ride`, `Workouts`, `Routes`, `Sync`), and targets all 5 OS platforms (with `universal_ble` + `maplibre` planned for M2/M3).
+- **Flutter Shell (`app/`)**: Connects to `unitrainer_ffi` via `dart:ffi`, uses custom high-contrast route/elevation/workout painters across 4 responsive tabs (`Ride`, `Workouts`, `Routes`, `Sync`), and targets all 5 OS platforms (with `universal_ble` + `maplibre` planned for M2/M3).
 
 See [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md) for the complete M0â€“M7 architecture and roadmap.
 
@@ -27,7 +27,7 @@ See [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md) for the complete M0â€
 | `cloud-connectors` | `rust/crates/cloud-connectors` | Trait-based HTTP clients for Strava API v3, Garmin Connect Personal API (read-only `.fit` pull + Starter push hook), and Intervals.icu. |
 | `sim-harness` | `rust/crates/sim-harness` | Physics-based `VirtualTrainer` (inertia, actuation lag, fault injection) and `VirtualSensorPack` (including core temperature thermal rise). |
 | `app-runtime` | `rust/crates/app-runtime` | Unified `SessionEngine` tying route conditioning, workouts, physics, shaping, virtual partners, accessories, recording, and export together. |
-| `app-ffi` | `rust/crates/app-ffi` | Minimal audited C-ABI (`cdylib`, `staticlib`, `rlib`) named `cyklotrenazer_ffi` with `catch_unwind` and explicit memory free functions. |
+| `app-ffi` | `rust/crates/app-ffi` | Minimal audited C-ABI (`cdylib`, `staticlib`, `rlib`) named `unitrainer_ffi` with `catch_unwind` and explicit memory free functions. |
 
 ## Universal Build Script
 
@@ -81,7 +81,7 @@ flutter test
 
 ## Online Builds (GitHub Actions)
 
-The workflow [`.github/workflows/build.yml`](.github/workflows/build.yml) runs `dart run tool/build.dart check` and builds release bundles on hosted `windows-latest` and `ubuntu-latest` runners, uploading `cyklotrenazer-windows` and `cyklotrenazer-linux` artifacts.
+The workflow [`.github/workflows/build.yml`](.github/workflows/build.yml) runs `dart run tool/build.dart check` and builds release bundles on hosted `windows-latest` and `ubuntu-latest` runners, uploading `unitrainer-windows` and `unitrainer-linux` artifacts.
 
 ## Status & License
 

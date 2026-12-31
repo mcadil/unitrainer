@@ -188,7 +188,7 @@ impl SessionEngine {
         let quirk_registry = DeviceQuirkRegistry::default_registry();
         let trainer_connector = UniversalTrainerConnector::default();
         let mut engine = Self {
-            session_name: "Cyklotrenazer Ride".into(),
+            session_name: "UniTrainer Ride".into(),
             rider_profile,
             route: None,
             workout_player: None,

@@ -159,7 +159,7 @@ impl StravaConnector {
         file_bytes: &[u8],
     ) -> Result<StravaUploadStatus, ConnectorError> {
         let (boundary, body) = build_multipart_body(
-            "----CyklotrenazerStravaBoundary",
+            "----UniTrainerStravaBoundary",
             &[
                 ("data_type", data_type),
                 ("name", name),

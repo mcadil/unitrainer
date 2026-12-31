@@ -190,7 +190,7 @@ impl Default for UniversalTrainerConnector {
         let registry = DeviceQuirkRegistry::default_registry();
         let discovered = DiscoveredTrainer {
             device_name: "Virtual FTMS Trainer".into(),
-            manufacturer: Some("Cyklotrenazer".into()),
+            manufacturer: Some("UniTrainer".into()),
             advertised_service_uuids: vec![UUID_FTMS_SERVICE.into()],
             characteristic_uuids: vec![UUID_FTMS_CONTROL_POINT.into()],
         };

@@ -1,4 +1,4 @@
-package com.cyklotrenazer.cyklotrenazer_app
+package com.unitrainer.unitrainer_app
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -48,14 +48,14 @@ void main() {
       ['build', '--target=windows', '--release', '--dry-run'],
     );
     expect(win.exitCode, 0, reason: win.stderr.toString());
-    expect(win.stdout.toString(), contains('cyklotrenazer_ffi.dll'));
+    expect(win.stdout.toString(), contains('unitrainer_ffi.dll'));
     expect(win.stdout.toString(), contains('flutter build windows --release'));
 
     final linux = await _runBuildScript(
       ['build', '--target=linux', '--dry-run'],
     );
     expect(linux.exitCode, 0, reason: linux.stderr.toString());
-    expect(linux.stdout.toString(), contains('libcyklotrenazer_ffi.so'));
+    expect(linux.stdout.toString(), contains('libunitrainer_ffi.so'));
     expect(linux.stdout.toString(), contains('flutter build linux --debug'));
 
     final android = await _runBuildScript(

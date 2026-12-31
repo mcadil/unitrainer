@@ -43,7 +43,7 @@ pub fn encode_gpx_str(ride: &RecordedRide) -> Result<String, ExportError> {
 
     xml.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     xml.push_str(
-        "<gpx version=\"1.1\" creator=\"Cyklotrenazer\" \
+        "<gpx version=\"1.1\" creator=\"UniTrainer\" \
          xmlns=\"http://www.topografix.com/GPX/1/1\" \
          xmlns:gpxtpx=\"http://www.garmin.com/xmlschemas/TrackPointExtension/v1\">\n",
     );

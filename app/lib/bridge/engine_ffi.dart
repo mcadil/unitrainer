@@ -8,41 +8,41 @@ import 'package:ffi/ffi.dart';
 import '../models/ride_models.dart';
 
 // C-ABI function signatures exported by `rust/crates/app-ffi/src/lib.rs`.
-typedef _CykloVersionC = ffi.Pointer<Utf8> Function();
-typedef _CykloVersionDart = ffi.Pointer<Utf8> Function();
+typedef _UniTrainerVersionC = ffi.Pointer<Utf8> Function();
+typedef _UniTrainerVersionDart = ffi.Pointer<Utf8> Function();
 
-typedef _CykloEngineCreateC = ffi.Pointer<ffi.Void> Function();
-typedef _CykloEngineCreateDart = ffi.Pointer<ffi.Void> Function();
+typedef _UniTrainerEngineCreateC = ffi.Pointer<ffi.Void> Function();
+typedef _UniTrainerEngineCreateDart = ffi.Pointer<ffi.Void> Function();
 
-typedef _CykloEngineDestroyC = ffi.Void Function(ffi.Pointer<ffi.Void>);
-typedef _CykloEngineDestroyDart = void Function(ffi.Pointer<ffi.Void>);
+typedef _UniTrainerEngineDestroyC = ffi.Void Function(ffi.Pointer<ffi.Void>);
+typedef _UniTrainerEngineDestroyDart = void Function(ffi.Pointer<ffi.Void>);
 
-typedef _CykloExecuteJsonC = ffi.Pointer<Utf8> Function(
+typedef _UniTrainerExecuteJsonC = ffi.Pointer<Utf8> Function(
   ffi.Pointer<ffi.Void>,
   ffi.Pointer<Utf8>,
 );
-typedef _CykloExecuteJsonDart = ffi.Pointer<Utf8> Function(
+typedef _UniTrainerExecuteJsonDart = ffi.Pointer<Utf8> Function(
   ffi.Pointer<ffi.Void>,
   ffi.Pointer<Utf8>,
 );
 
-typedef _CykloExportFitC = ffi.Pointer<ffi.Uint8> Function(
+typedef _UniTrainerExportFitC = ffi.Pointer<ffi.Uint8> Function(
   ffi.Pointer<ffi.Void>,
   ffi.Pointer<ffi.Size>,
 );
-typedef _CykloExportFitDart = ffi.Pointer<ffi.Uint8> Function(
+typedef _UniTrainerExportFitDart = ffi.Pointer<ffi.Uint8> Function(
   ffi.Pointer<ffi.Void>,
   ffi.Pointer<ffi.Size>,
 );
 
-typedef _CykloExportGpxC = ffi.Pointer<Utf8> Function(ffi.Pointer<ffi.Void>);
-typedef _CykloExportGpxDart = ffi.Pointer<Utf8> Function(ffi.Pointer<ffi.Void>);
+typedef _UniTrainerExportGpxC = ffi.Pointer<Utf8> Function(ffi.Pointer<ffi.Void>);
+typedef _UniTrainerExportGpxDart = ffi.Pointer<Utf8> Function(ffi.Pointer<ffi.Void>);
 
-typedef _CykloFreeStringC = ffi.Void Function(ffi.Pointer<Utf8>);
-typedef _CykloFreeStringDart = void Function(ffi.Pointer<Utf8>);
+typedef _UniTrainerFreeStringC = ffi.Void Function(ffi.Pointer<Utf8>);
+typedef _UniTrainerFreeStringDart = void Function(ffi.Pointer<Utf8>);
 
-typedef _CykloFreeBytesC = ffi.Void Function(ffi.Pointer<ffi.Uint8>, ffi.Size);
-typedef _CykloFreeBytesDart = void Function(ffi.Pointer<ffi.Uint8>, int);
+typedef _UniTrainerFreeBytesC = ffi.Void Function(ffi.Pointer<ffi.Uint8>, ffi.Size);
+typedef _UniTrainerFreeBytesDart = void Function(ffi.Pointer<ffi.Uint8>, int);
 
 /// Exception thrown when the Rust FFI engine rejects a command or fails to load.
 class EngineFfiException implements Exception {
@@ -53,67 +53,67 @@ class EngineFfiException implements Exception {
   String toString() => 'EngineFfiException: $message';
 }
 
-/// Safe `dart:ffi` wrapper around `libcyklotrenazer_ffi`.
+/// Safe `dart:ffi` wrapper around `libunitrainer_ffi`.
 ///
 /// Every native string and byte buffer returned by Rust is copied into Dart
 /// memory and immediately released inside a `try/finally` block using the
-/// matching `cyklo_free_string` / `cyklo_free_bytes` function.
-class CyklotrenazerEngine {
-  CyklotrenazerEngine._(this._lib)
-      : _version = _lib.lookupFunction<_CykloVersionC, _CykloVersionDart>(
-          'cyklo_version',
+/// matching `unitrainer_free_string` / `unitrainer_free_bytes` function.
+class UniTrainerEngine {
+  UniTrainerEngine._(this._lib)
+      : _version = _lib.lookupFunction<_UniTrainerVersionC, _UniTrainerVersionDart>(
+          'unitrainer_version',
         ),
         _create =
-            _lib.lookupFunction<_CykloEngineCreateC, _CykloEngineCreateDart>(
-          'cyklo_engine_create',
+            _lib.lookupFunction<_UniTrainerEngineCreateC, _UniTrainerEngineCreateDart>(
+          'unitrainer_engine_create',
         ),
         _destroy =
-            _lib.lookupFunction<_CykloEngineDestroyC, _CykloEngineDestroyDart>(
-          'cyklo_engine_destroy',
+            _lib.lookupFunction<_UniTrainerEngineDestroyC, _UniTrainerEngineDestroyDart>(
+          'unitrainer_engine_destroy',
         ),
         _executeJson =
-            _lib.lookupFunction<_CykloExecuteJsonC, _CykloExecuteJsonDart>(
-          'cyklo_execute_json',
+            _lib.lookupFunction<_UniTrainerExecuteJsonC, _UniTrainerExecuteJsonDart>(
+          'unitrainer_execute_json',
         ),
         _exportFit =
-            _lib.lookupFunction<_CykloExportFitC, _CykloExportFitDart>(
-          'cyklo_export_fit',
+            _lib.lookupFunction<_UniTrainerExportFitC, _UniTrainerExportFitDart>(
+          'unitrainer_export_fit',
         ),
         _exportGpx =
-            _lib.lookupFunction<_CykloExportGpxC, _CykloExportGpxDart>(
-          'cyklo_export_gpx',
+            _lib.lookupFunction<_UniTrainerExportGpxC, _UniTrainerExportGpxDart>(
+          'unitrainer_export_gpx',
         ),
         _freeString =
-            _lib.lookupFunction<_CykloFreeStringC, _CykloFreeStringDart>(
-          'cyklo_free_string',
+            _lib.lookupFunction<_UniTrainerFreeStringC, _UniTrainerFreeStringDart>(
+          'unitrainer_free_string',
         ),
         _freeBytes =
-            _lib.lookupFunction<_CykloFreeBytesC, _CykloFreeBytesDart>(
-          'cyklo_free_bytes',
+            _lib.lookupFunction<_UniTrainerFreeBytesC, _UniTrainerFreeBytesDart>(
+          'unitrainer_free_bytes',
         ) {
     final handle = _create();
     if (handle == ffi.nullptr) {
-      throw EngineFfiException('cyklo_engine_create returned null');
+      throw EngineFfiException('unitrainer_engine_create returned null');
     }
     _handle = handle;
   }
 
   /// Opens the native library (using [libraryPath] override when provided) and
   /// allocates a fresh Rust `SessionEngine` handle.
-  factory CyklotrenazerEngine.open({String? libraryPath}) {
+  factory UniTrainerEngine.open({String? libraryPath}) {
     final lib = _loadDynamicLibrary(libraryPath);
-    return CyklotrenazerEngine._(lib);
+    return UniTrainerEngine._(lib);
   }
 
   final ffi.DynamicLibrary _lib;
-  final _CykloVersionDart _version;
-  final _CykloEngineCreateDart _create;
-  final _CykloEngineDestroyDart _destroy;
-  final _CykloExecuteJsonDart _executeJson;
-  final _CykloExportFitDart _exportFit;
-  final _CykloExportGpxDart _exportGpx;
-  final _CykloFreeStringDart _freeString;
-  final _CykloFreeBytesDart _freeBytes;
+  final _UniTrainerVersionDart _version;
+  final _UniTrainerEngineCreateDart _create;
+  final _UniTrainerEngineDestroyDart _destroy;
+  final _UniTrainerExecuteJsonDart _executeJson;
+  final _UniTrainerExportFitDart _exportFit;
+  final _UniTrainerExportGpxDart _exportGpx;
+  final _UniTrainerFreeStringDart _freeString;
+  final _UniTrainerFreeBytesDart _freeBytes;
 
   ffi.Pointer<ffi.Void> _handle = ffi.nullptr;
   bool _disposed = false;
@@ -126,21 +126,21 @@ class CyklotrenazerEngine {
     required bool isMacOS,
   }) {
     if (isWindows) {
-      return 'cyklotrenazer_ffi.dll';
+      return 'unitrainer_ffi.dll';
     }
     if (isMacOS) {
-      return 'libcyklotrenazer_ffi.dylib';
+      return 'libunitrainer_ffi.dylib';
     }
-    return 'libcyklotrenazer_ffi.so';
+    return 'libunitrainer_ffi.so';
   }
 
-  /// Resolves an explicit override, `CYKLOTRENAZER_FFI_LIB`, or a local Cargo
+  /// Resolves an explicit override, `UNITRAINER_FFI_LIB`, or a local Cargo
   /// workspace build (`debug` then `release`) on desktop platforms.
   static String? resolveDesktopDevLibraryPath({String? overridePath}) {
     if (overridePath != null && overridePath.isNotEmpty) {
       return overridePath;
     }
-    final envOverride = Platform.environment['CYKLOTRENAZER_FFI_LIB'];
+    final envOverride = Platform.environment['UNITRAINER_FFI_LIB'];
     if (envOverride != null && envOverride.isNotEmpty) {
       return envOverride;
     }
@@ -172,9 +172,9 @@ class CyklotrenazerEngine {
   /// bundle relative to [executablePath] (defaults to `Platform.resolvedExecutable`).
   ///
   /// Layout matches `tool/build.dart`:
-  /// - Windows: `<exeDir>\cyklotrenazer_ffi.dll`
-  /// - Linux:   `<exeDir>/lib/libcyklotrenazer_ffi.so`
-  /// - macOS:   `<exeDir>/../Frameworks/libcyklotrenazer_ffi.dylib`
+  /// - Windows: `<exeDir>\unitrainer_ffi.dll`
+  /// - Linux:   `<exeDir>/lib/libunitrainer_ffi.so`
+  /// - macOS:   `<exeDir>/../Frameworks/libunitrainer_ffi.dylib`
   static String? resolveBundledDesktopLibraryPath({
     String? executablePath,
     bool? isWindows,
@@ -201,12 +201,12 @@ class CyklotrenazerEngine {
     final sep = Platform.pathSeparator;
     final String candidate;
     if (win) {
-      candidate = '$exeDir${sep}cyklotrenazer_ffi.dll';
+      candidate = '$exeDir${sep}unitrainer_ffi.dll';
     } else if (mac) {
       candidate =
-          '$exeDir$sep..${sep}Frameworks${sep}libcyklotrenazer_ffi.dylib';
+          '$exeDir$sep..${sep}Frameworks${sep}libunitrainer_ffi.dylib';
     } else {
-      candidate = '$exeDir${sep}lib${sep}libcyklotrenazer_ffi.so';
+      candidate = '$exeDir${sep}lib${sep}libunitrainer_ffi.so';
     }
     return File(candidate).existsSync() ? candidate : null;
   }
@@ -220,7 +220,7 @@ class CyklotrenazerEngine {
       // Static library linked directly into the iOS runner binary.
       return ffi.DynamicLibrary.process();
     }
-    final envOverride = Platform.environment['CYKLOTRENAZER_FFI_LIB'];
+    final envOverride = Platform.environment['UNITRAINER_FFI_LIB'];
     if (envOverride != null && envOverride.isNotEmpty) {
       return ffi.DynamicLibrary.open(envOverride);
     }
@@ -242,7 +242,7 @@ class CyklotrenazerEngine {
 
   void _ensureOpen() {
     if (_disposed || _handle == ffi.nullptr) {
-      throw EngineFfiException('CyklotrenazerEngine handle has been disposed');
+      throw EngineFfiException('UniTrainerEngine handle has been disposed');
     }
   }
 
@@ -261,7 +261,7 @@ class CyklotrenazerEngine {
     _ensureOpen();
     final ptr = _version();
     if (ptr == ffi.nullptr) {
-      throw EngineFfiException('cyklo_version returned null');
+      throw EngineFfiException('unitrainer_version returned null');
     }
     try {
       return ptr.toDartString();
@@ -279,7 +279,7 @@ class CyklotrenazerEngine {
     try {
       respPtr = _executeJson(_handle, cmdPtr);
       if (respPtr == ffi.nullptr) {
-        throw EngineFfiException('cyklo_execute_json returned null');
+        throw EngineFfiException('unitrainer_execute_json returned null');
       }
       final respText = respPtr.toDartString();
       final decodedRaw = jsonDecode(respText);

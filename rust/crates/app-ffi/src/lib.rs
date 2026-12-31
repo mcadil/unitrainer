@@ -1,14 +1,14 @@
-//! Minimal audited C-ABI boundary (`cyklotrenazer_ffi`) exposing [`SessionEngine`]
+//! Minimal audited C-ABI boundary (`unitrainer_ffi`) exposing [`SessionEngine`]
 //! over JSON commands and raw binary FIT/GPX exports.
 //!
 //! Safety contract:
-//! - **Single-threaded / external synchronization**: `CykloEngineHandle` is NOT
+//! - **Single-threaded / external synchronization**: `UniTrainerEngineHandle` is NOT
 //!   internally locked. Callers MUST serialize concurrent access per handle with
 //!   an external mutex or isolate each handle to a single thread/isolate.
 //! - Every `extern "C"` function catches Rust panics with `std::panic::catch_unwind`.
 //! - All input pointers are validated for nullness and valid UTF-8 before dereferencing.
-//! - Strings returned by `cyklo_*` MUST be freed with [`cyklo_free_string`].
-//! - Byte buffers returned by [`cyklo_export_fit`] MUST be freed with [`cyklo_free_bytes`].
+//! - Strings returned by `unitrainer_*` MUST be freed with [`unitrainer_free_string`].
+//! - Byte buffers returned by [`unitrainer_export_fit`] MUST be freed with [`unitrainer_free_bytes`].
 
 use app_runtime::{validate_tick_input, SessionEngine, TickInput};
 use core_domain::RiderProfile;
@@ -24,7 +24,7 @@ use std::ptr;
 use workout_engine::{builtin_workouts, Workout};
 
 /// Opaque handle owning a session runtime plus embedded virtual simulation devices.
-pub struct CykloEngineHandle {
+pub struct UniTrainerEngineHandle {
     engine: SessionEngine,
     virtual_trainer: VirtualTrainer,
     virtual_sensors: VirtualSensorPack,
@@ -163,7 +163,7 @@ fn parse_fan_mode(mode: &str) -> Result<FanMode, String> {
     }
 }
 
-fn dispatch_command(handle: &mut CykloEngineHandle, raw_json: &str) -> String {
+fn dispatch_command(handle: &mut UniTrainerEngineHandle, raw_json: &str) -> String {
     let cmd: FfiCommand = match serde_json::from_str(raw_json) {
         Ok(c) => c,
         Err(err) => return err_json(format!("invalid command JSON: {err}")),
@@ -404,17 +404,17 @@ fn dispatch_command(handle: &mut CykloEngineHandle, raw_json: &str) -> String {
     }
 }
 
-/// Returns the crate version string (free with [`cyklo_free_string`]).
+/// Returns the crate version string (free with [`unitrainer_free_string`]).
 #[no_mangle]
-pub extern "C" fn cyklo_version() -> *mut c_char {
+pub extern "C" fn unitrainer_version() -> *mut c_char {
     catch_unwind(|| into_c_string(env!("CARGO_PKG_VERSION").to_string())).unwrap_or(ptr::null_mut())
 }
 
-/// Allocates and returns a new opaque [`CykloEngineHandle`].
+/// Allocates and returns a new opaque [`UniTrainerEngineHandle`].
 #[no_mangle]
-pub extern "C" fn cyklo_engine_create() -> *mut CykloEngineHandle {
+pub extern "C" fn unitrainer_engine_create() -> *mut UniTrainerEngineHandle {
     catch_unwind(|| {
-        let handle = CykloEngineHandle {
+        let handle = UniTrainerEngineHandle {
             engine: SessionEngine::new(RiderProfile::default()),
             virtual_trainer: VirtualTrainer::default(),
             virtual_sensors: VirtualSensorPack::default(),
@@ -424,13 +424,13 @@ pub extern "C" fn cyklo_engine_create() -> *mut CykloEngineHandle {
     .unwrap_or(ptr::null_mut())
 }
 
-/// Destroys a handle previously returned by [`cyklo_engine_create`]. Safe on null.
+/// Destroys a handle previously returned by [`unitrainer_engine_create`]. Safe on null.
 ///
 /// # Safety
-/// `handle` must be null or a valid pointer created by `cyklo_engine_create` that
+/// `handle` must be null or a valid pointer created by `unitrainer_engine_create` that
 /// has not yet been freed, with no concurrent calls using it.
 #[no_mangle]
-pub unsafe extern "C" fn cyklo_engine_destroy(handle: *mut CykloEngineHandle) {
+pub unsafe extern "C" fn unitrainer_engine_destroy(handle: *mut UniTrainerEngineHandle) {
     if handle.is_null() {
         return;
     }
@@ -440,15 +440,15 @@ pub unsafe extern "C" fn cyklo_engine_destroy(handle: *mut CykloEngineHandle) {
 }
 
 /// Executes a JSON command against the engine handle and returns a newly allocated
-/// JSON response C string (free with [`cyklo_free_string`]).
+/// JSON response C string (free with [`unitrainer_free_string`]).
 ///
 /// # Safety
-/// `handle` must be a valid live pointer from `cyklo_engine_create` with exclusive
+/// `handle` must be a valid live pointer from `unitrainer_engine_create` with exclusive
 /// (single-threaded / externally locked) access, and `command_json` must be a valid
 /// NUL-terminated UTF-8 C string.
 #[no_mangle]
-pub unsafe extern "C" fn cyklo_execute_json(
-    handle: *mut CykloEngineHandle,
+pub unsafe extern "C" fn unitrainer_execute_json(
+    handle: *mut UniTrainerEngineHandle,
     command_json: *const c_char,
 ) -> *mut c_char {
     catch_unwind(AssertUnwindSafe(|| {
@@ -466,19 +466,19 @@ pub unsafe extern "C" fn cyklo_execute_json(
         let engine_handle = unsafe { &mut *handle };
         into_c_string(dispatch_command(engine_handle, raw_json))
     }))
-    .unwrap_or_else(|_| into_c_string(err_json("panic trapped in cyklo_execute_json")))
+    .unwrap_or_else(|_| into_c_string(err_json("panic trapped in unitrainer_execute_json")))
 }
 
 /// Exports the current recorded ride as raw FIT 2.0 binary bytes.
 /// Returns null and writes `0` to `*out_len` on error or empty recording.
-/// Free non-null results with [`cyklo_free_bytes`].
+/// Free non-null results with [`unitrainer_free_bytes`].
 ///
 /// # Safety
-/// `handle` must be null or a valid live pointer from `cyklo_engine_create` with
+/// `handle` must be null or a valid live pointer from `unitrainer_engine_create` with
 /// synchronized access, and `out_len` must be null or a valid writable pointer to `usize`.
 #[no_mangle]
-pub unsafe extern "C" fn cyklo_export_fit(
-    handle: *const CykloEngineHandle,
+pub unsafe extern "C" fn unitrainer_export_fit(
+    handle: *const UniTrainerEngineHandle,
     out_len: *mut usize,
 ) -> *mut u8 {
     catch_unwind(AssertUnwindSafe(|| {
@@ -505,13 +505,15 @@ pub unsafe extern "C" fn cyklo_export_fit(
 }
 
 /// Exports the current recorded ride as a GPX 1.1 XML C string.
-/// Returns null if empty, GPS-less, or on error. Free non-null results with [`cyklo_free_string`].
+/// Returns null if empty, GPS-less, or on error. Free non-null results with [`unitrainer_free_string`].
 ///
 /// # Safety
-/// `handle` must be null or a valid live pointer from `cyklo_engine_create` with
+/// `handle` must be null or a valid live pointer from `unitrainer_engine_create` with
 /// synchronized access.
 #[no_mangle]
-pub unsafe extern "C" fn cyklo_export_gpx(handle: *const CykloEngineHandle) -> *mut c_char {
+pub unsafe extern "C" fn unitrainer_export_gpx(
+    handle: *const UniTrainerEngineHandle,
+) -> *mut c_char {
     catch_unwind(AssertUnwindSafe(|| {
         if handle.is_null() {
             return ptr::null_mut();
@@ -525,12 +527,12 @@ pub unsafe extern "C" fn cyklo_export_gpx(handle: *const CykloEngineHandle) -> *
     .unwrap_or(ptr::null_mut())
 }
 
-/// Frees a C string previously allocated by `cyklotrenazer_ffi`. Safe on null.
+/// Frees a C string previously allocated by `unitrainer_ffi`. Safe on null.
 ///
 /// # Safety
 /// `ptr` must be null or a pointer previously returned by this library and not yet freed.
 #[no_mangle]
-pub unsafe extern "C" fn cyklo_free_string(ptr: *mut c_char) {
+pub unsafe extern "C" fn unitrainer_free_string(ptr: *mut c_char) {
     if ptr.is_null() {
         return;
     }
@@ -539,13 +541,13 @@ pub unsafe extern "C" fn cyklo_free_string(ptr: *mut c_char) {
     }));
 }
 
-/// Frees a byte buffer previously returned by [`cyklo_export_fit`]. Safe on null.
+/// Frees a byte buffer previously returned by [`unitrainer_export_fit`]. Safe on null.
 ///
 /// # Safety
-/// `ptr` and `len` must exactly match a buffer returned by `cyklo_export_fit`
+/// `ptr` and `len` must exactly match a buffer returned by `unitrainer_export_fit`
 /// that has not yet been freed.
 #[no_mangle]
-pub unsafe extern "C" fn cyklo_free_bytes(ptr: *mut u8, len: usize) {
+pub unsafe extern "C" fn unitrainer_free_bytes(ptr: *mut u8, len: usize) {
     if ptr.is_null() || len == 0 {
         return;
     }
@@ -561,32 +563,32 @@ mod tests {
 
     #[test]
     fn ffi_lifecycle_validation_reset_preservation_and_exports() {
-        let ver_ptr = cyklo_version();
+        let ver_ptr = unitrainer_version();
         assert!(!ver_ptr.is_null());
         unsafe {
             assert_eq!(CStr::from_ptr(ver_ptr).to_str().unwrap(), "0.1.0");
-            cyklo_free_string(ver_ptr);
-            cyklo_free_string(ptr::null_mut());
-            cyklo_free_bytes(ptr::null_mut(), 0);
-            cyklo_engine_destroy(ptr::null_mut());
+            unitrainer_free_string(ver_ptr);
+            unitrainer_free_string(ptr::null_mut());
+            unitrainer_free_bytes(ptr::null_mut(), 0);
+            unitrainer_engine_destroy(ptr::null_mut());
         }
 
-        let null_resp = unsafe { cyklo_execute_json(ptr::null_mut(), ptr::null()) };
+        let null_resp = unsafe { unitrainer_execute_json(ptr::null_mut(), ptr::null()) };
         unsafe {
             let text = CStr::from_ptr(null_resp).to_str().unwrap();
             assert!(text.contains("\"ok\":false"));
-            cyklo_free_string(null_resp);
+            unitrainer_free_string(null_resp);
         }
 
-        let handle = cyklo_engine_create();
+        let handle = unitrainer_engine_create();
         assert!(!handle.is_null());
 
         let run = |json: &str| -> String {
             let c_in = CString::new(json).unwrap();
-            let c_out = unsafe { cyklo_execute_json(handle, c_in.as_ptr()) };
+            let c_out = unsafe { unitrainer_execute_json(handle, c_in.as_ptr()) };
             assert!(!c_out.is_null());
             let s = unsafe { CStr::from_ptr(c_out).to_str().unwrap().to_owned() };
-            unsafe { cyklo_free_string(c_out) };
+            unsafe { unitrainer_free_string(c_out) };
             s
         };
 
@@ -628,25 +630,25 @@ mod tests {
         }
 
         // Null out_len returns null safely.
-        assert!(unsafe { cyklo_export_fit(handle, ptr::null_mut()) }.is_null());
+        assert!(unsafe { unitrainer_export_fit(handle, ptr::null_mut()) }.is_null());
 
         let mut fit_len = 0usize;
-        let fit_ptr = unsafe { cyklo_export_fit(handle, &mut fit_len) };
+        let fit_ptr = unsafe { unitrainer_export_fit(handle, &mut fit_len) };
         assert!(!fit_ptr.is_null());
         assert!(fit_len > 100);
         unsafe {
             let slice = std::slice::from_raw_parts(fit_ptr, fit_len);
             assert_eq!(&slice[8..12], b".FIT");
-            cyklo_free_bytes(fit_ptr, fit_len);
+            unitrainer_free_bytes(fit_ptr, fit_len);
         }
 
-        let gpx_ptr = unsafe { cyklo_export_gpx(handle) };
+        let gpx_ptr = unsafe { unitrainer_export_gpx(handle) };
         assert!(!gpx_ptr.is_null());
         unsafe {
             let xml = CStr::from_ptr(gpx_ptr).to_str().unwrap();
             assert!(xml.contains("<gpx"));
             assert!(xml.contains("<power>"));
-            cyklo_free_string(gpx_ptr);
+            unitrainer_free_string(gpx_ptr);
         }
 
         // Quirk profiles, universal connector negotiation, overrides, and live debug snapshot.
@@ -669,7 +671,7 @@ mod tests {
         assert!(debug_json.contains("\"recent_events\""));
 
         unsafe {
-            cyklo_engine_destroy(handle);
+            unitrainer_engine_destroy(handle);
         }
     }
 }

@@ -41,7 +41,7 @@ Color ftpFractionColor(double fraction) {
   return const Color(0xFF38BDF8); // Recovery / Z2
 }
 
-ThemeData buildCyklotrenazerTheme() {
+ThemeData buildUniTrainerTheme() {
   final scheme = ColorScheme.fromSeed(
     seedColor: AppColors.primary,
     brightness: Brightness.dark,

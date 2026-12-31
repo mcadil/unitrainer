@@ -1,12 +1,12 @@
-import 'package:cyklotrenazer_app/bridge/engine_ffi.dart';
-import 'package:cyklotrenazer_app/features/workouts/workout_builder_screen.dart';
-import 'package:cyklotrenazer_app/main.dart';
-import 'package:cyklotrenazer_app/models/ride_models.dart';
+import 'package:unitrainer_app/bridge/engine_ffi.dart';
+import 'package:unitrainer_app/features/workouts/workout_builder_screen.dart';
+import 'package:unitrainer_app/main.dart';
+import 'package:unitrainer_app/models/ride_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 String _resolveLibraryPath() {
-  final path = CyklotrenazerEngine.resolveDesktopDevLibraryPath();
+  final path = UniTrainerEngine.resolveDesktopDevLibraryPath();
   if (path == null) {
     throw StateError('Run "cargo build -p app-ffi" in ../rust first.');
   }
@@ -18,7 +18,7 @@ Future<void> _pumpAppAcrossAllTabs(
   required Size viewportSize,
   required bool useRail,
 }) async {
-  final engine = CyklotrenazerEngine.open(libraryPath: _resolveLibraryPath());
+  final engine = UniTrainerEngine.open(libraryPath: _resolveLibraryPath());
   addTearDown(engine.dispose);
 
   tester.view.physicalSize = viewportSize;
@@ -28,7 +28,7 @@ Future<void> _pumpAppAcrossAllTabs(
     tester.view.resetDevicePixelRatio();
   });
 
-  await tester.pumpWidget(CyklotrenazerApp(engine: engine));
+  await tester.pumpWidget(UniTrainerApp(engine: engine));
   await tester.pumpAndSettle();
 
   // Confirm pitch displays % grade unit (not degrees).
@@ -118,7 +118,7 @@ void main() {
   testWidgets(
     'Custom Interval Builder toggles Repeat block using real ftpWatts and converts offPowerValue',
     (tester) async {
-      final engine = CyklotrenazerEngine.open(libraryPath: _resolveLibraryPath());
+      final engine = UniTrainerEngine.open(libraryPath: _resolveLibraryPath());
       addTearDown(engine.dispose);
       engine.setRiderProfile(const RiderProfileModel(ftpWatts: 300.0));
 
@@ -156,7 +156,7 @@ void main() {
     WidgetTester tester, {
     required Size viewportSize,
   }) async {
-    final engine = CyklotrenazerEngine.open(libraryPath: _resolveLibraryPath());
+    final engine = UniTrainerEngine.open(libraryPath: _resolveLibraryPath());
     addTearDown(engine.dispose);
 
     tester.view.physicalSize = viewportSize;
@@ -166,7 +166,7 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    await tester.pumpWidget(CyklotrenazerApp(engine: engine));
+    await tester.pumpWidget(UniTrainerApp(engine: engine));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('debug_info_overlay')), findsNothing);

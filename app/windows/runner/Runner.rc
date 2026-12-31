@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.cyklotrenazer" "\0"
-            VALUE "FileDescription", "cyklotrenazer_app" "\0"
+            VALUE "CompanyName", "com.unitrainer" "\0"
+            VALUE "FileDescription", "unitrainer_app" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "cyklotrenazer_app" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.cyklotrenazer. All rights reserved." "\0"
-            VALUE "OriginalFilename", "cyklotrenazer_app.exe" "\0"
-            VALUE "ProductName", "cyklotrenazer_app" "\0"
+            VALUE "InternalName", "unitrainer_app" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 com.unitrainer. All rights reserved." "\0"
+            VALUE "OriginalFilename", "unitrainer_app.exe" "\0"
+            VALUE "ProductName", "unitrainer_app" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

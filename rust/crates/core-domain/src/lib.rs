@@ -1,5 +1,5 @@
 //! Shared domain models, telemetry structures, physiology metrics, and
-//! hardware capability/command abstractions for Cyklotrenazer.
+//! hardware capability/command abstractions for UniTrainer.
 
 pub mod devices;
 pub mod metrics;

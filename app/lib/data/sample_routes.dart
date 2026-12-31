@@ -7,7 +7,7 @@ String buildSampleNoisyMountainGpx() {
   final buffer = StringBuffer()
     ..writeln('<?xml version="1.0" encoding="UTF-8"?>')
     ..writeln(
-      '<gpx version="1.1" creator="CyklotrenazerSample" '
+      '<gpx version="1.1" creator="UniTrainerSample" '
       'xmlns="http://www.topografix.com/GPX/1/1">',
     )
     ..writeln('  <trk>')

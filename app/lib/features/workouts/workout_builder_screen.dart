@@ -73,7 +73,7 @@ class _WorkoutBuilderScreenState extends State<WorkoutBuilderScreen> {
       name: _nameController.text.trim().isEmpty
           ? 'Custom Workout'
           : _nameController.text.trim(),
-      description: 'Built in Cyklotrenazer Custom Interval Builder',
+      description: 'Built in UniTrainer Custom Interval Builder',
       blocks: List.unmodifiable(_blocks),
     );
   }

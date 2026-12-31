@@ -15,30 +15,30 @@ import 'models/ride_models.dart';
 import 'theme/app_theme.dart';
 
 void main() {
-  runApp(const CyklotrenazerApp());
+  runApp(const UniTrainerApp());
 }
 
 /// Root Flutter application wiring the 4 core views to a single
-/// [CyklotrenazerEngine] backed by `libcyklotrenazer_ffi`.
-class CyklotrenazerApp extends StatefulWidget {
-  const CyklotrenazerApp({
+/// [UniTrainerEngine] backed by `libunitrainer_ffi`.
+class UniTrainerApp extends StatefulWidget {
+  const UniTrainerApp({
     super.key,
     this.engine,
     this.libraryPath,
   });
 
   /// Optional pre-opened engine injected by tests.
-  final CyklotrenazerEngine? engine;
+  final UniTrainerEngine? engine;
 
   /// Optional override path for the native FFI shared library.
   final String? libraryPath;
 
   @override
-  State<CyklotrenazerApp> createState() => _CyklotrenazerAppState();
+  State<UniTrainerApp> createState() => _UniTrainerAppState();
 }
 
-class _CyklotrenazerAppState extends State<CyklotrenazerApp> {
-  late final CyklotrenazerEngine _engine;
+class _UniTrainerAppState extends State<UniTrainerApp> {
+  late final UniTrainerEngine _engine;
   late final bool _ownsEngine;
 
   Timer? _simTimer;
@@ -69,7 +69,7 @@ class _CyklotrenazerAppState extends State<CyklotrenazerApp> {
   bool _showDebugOverlay = false;
   EngineDebugSnapshotModel? _debugSnapshot;
   List<DeviceQuirkProfileModel> _quirkProfiles = const [];
-  String _sessionName = 'Cyklotrenazer Ride';
+  String _sessionName = 'UniTrainer Ride';
   String _engineVersion = '?';
 
   @override
@@ -79,7 +79,7 @@ class _CyklotrenazerAppState extends State<CyklotrenazerApp> {
       _engine = widget.engine!;
       _ownsEngine = false;
     } else {
-      _engine = CyklotrenazerEngine.open(libraryPath: widget.libraryPath);
+      _engine = UniTrainerEngine.open(libraryPath: widget.libraryPath);
       _ownsEngine = true;
     }
     _engineVersion = _engine.version;
@@ -436,9 +436,9 @@ class _CyklotrenazerAppState extends State<CyklotrenazerApp> {
     ];
 
     return MaterialApp(
-      title: 'Cyklotrenazer',
+      title: 'UniTrainer',
       debugShowCheckedModeBanner: false,
-      theme: buildCyklotrenazerTheme(),
+      theme: buildUniTrainerTheme(),
       home: LayoutBuilder(
         builder: (context, constraints) {
           final isWide = constraints.maxWidth >= 760;
@@ -474,7 +474,7 @@ class _CyklotrenazerAppState extends State<CyklotrenazerApp> {
                   const SizedBox(width: 8),
                   const Flexible(
                     child: Text(
-                      'Cyklotrenazer',
+                      'UniTrainer',
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontWeight: FontWeight.w800),
                     ),

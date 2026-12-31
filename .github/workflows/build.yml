@@ -1,4 +1,4 @@
-# Builds and tests Cyklotrenazer on hosted Linux and Windows runners.
+# Builds and tests UniTrainer on hosted Linux and Windows runners.
 # Run it from the "Actions" tab ("Run workflow") or by pushing to main.
 # Downloadable results appear as workflow artifacts (release bundles).
 name: build
@@ -23,7 +23,7 @@ jobs:
         include:
           - os_name: linux
             runner: ubuntu-latest
-            artifact_path: cyklotrenazer-linux.tar.gz
+            artifact_path: unitrainer-linux.tar.gz
           - os_name: windows
             runner: windows-latest
             artifact_path: app/build/windows/x64/runner/Release
@@ -62,8 +62,8 @@ jobs:
         run: |
           $dir = "app/build/windows/x64/runner/Release"
           $requiredFiles = @(
-            "$dir/cyklotrenazer_app.exe",
-            "$dir/cyklotrenazer_ffi.dll",
+            "$dir/unitrainer_app.exe",
+            "$dir/unitrainer_ffi.dll",
             "$dir/flutter_windows.dll",
             "$dir/data/app.so",
             "$dir/data/icudtl.dat"
@@ -77,13 +77,13 @@ jobs:
             throw "Missing required Windows bundle directory: $dir/data/flutter_assets"
           }
           @'
-          Cyklotrenazer - Windows x64 Portable Release
+          UniTrainer - Windows x64 Portable Release
           ============================================
 
           How to run:
             1. Extract the entire zip archive to a folder (do NOT run directly from inside the zip).
-            2. Keep all files and the data\ folder together next to cyklotrenazer_app.exe.
-            3. Double-click cyklotrenazer_app.exe to start the app.
+            2. Keep all files and the data\ folder together next to unitrainer_app.exe.
+            3. Double-click unitrainer_app.exe to start the app.
 
           Troubleshooting:
             - If Windows reports a missing VCRUNTIME140.dll or MSVCP140.dll, install the
@@ -98,17 +98,17 @@ jobs:
         shell: bash
         run: |
           dir="app/build/linux/x64/release/bundle"
-          test -x "$dir/cyklotrenazer_app"
-          test -f "$dir/lib/libcyklotrenazer_ffi.so"
+          test -x "$dir/unitrainer_app"
+          test -f "$dir/lib/libunitrainer_ffi.so"
           test -f "$dir/lib/libflutter_linux_gtk.so"
           test -f "$dir/lib/libapp.so"
           test -f "$dir/data/icudtl.dat"
           test -d "$dir/data/flutter_assets"
-          tar -czf cyklotrenazer-linux.tar.gz -C "$dir" .
-          ls -lh cyklotrenazer-linux.tar.gz
+          tar -czf unitrainer-linux.tar.gz -C "$dir" .
+          ls -lh unitrainer-linux.tar.gz
 
       - uses: actions/upload-artifact@v4
         with:
-          name: cyklotrenazer-${{ matrix.os_name }}
+          name: unitrainer-${{ matrix.os_name }}
           path: ${{ matrix.artifact_path }}
           if-no-files-found: error

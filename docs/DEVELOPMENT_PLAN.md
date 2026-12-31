@@ -1,8 +1,8 @@
-# Cyklotrenazer Development Plan (M0–M7)
+# UniTrainer Development Plan (M0–M7)
 
 ## 1. Architecture Strategy
 
-Cyklotrenazer uses a **hexagonal (ports-and-adapters) architecture** combining a **Rust core** with a **Flutter UI shell**:
+UniTrainer uses a **hexagonal (ports-and-adapters) architecture** combining a **Rust core** with a **Flutter UI shell**:
 
 ```text
 +-------------------------------------------------------------------+
@@ -11,12 +11,12 @@ Cyklotrenazer uses a **hexagonal (ports-and-adapters) architecture** combining a
 |  - universal_ble (BLE Central adapter -> GattTransport)           |
 |  - maplibre (Vector/terrain route maps & live rider marker)       |
 |  - Platform HTTP client (-> HttpClient)                           |
-|  - dart:ffi bindings to libcyklotrenazer_ffi                      |
+|  - dart:ffi bindings to libunitrainer_ffi                      |
 +-----------------------------+-------------------------------------+
                               | C-ABI JSON commands & binary exports
                               | (optional flutter_rust_bridge upgrade path)
 +-----------------------------v-------------------------------------+
-|                    app-ffi (cyklotrenazer_ffi)                    |
+|                    app-ffi (unitrainer_ffi)                    |
 |  Panic-safe extern "C" boundary, UTF-8 validation, explicit free  |
 +-----------------------------+-------------------------------------+
                               |
@@ -47,7 +47,7 @@ Cyklotrenazer uses a **hexagonal (ports-and-adapters) architecture** combining a
 
 ## 2. Three-Stage Smooth Gradient Pipeline
 
-Raw GPS/barometric elevation profiles contain high-frequency noise, spikes, and quantization steps that feel jarring on direct-drive trainers and pitch tables. Cyklotrenazer processes gradients through three decoupled stages:
+Raw GPS/barometric elevation profiles contain high-frequency noise, spikes, and quantization steps that feel jarring on direct-drive trainers and pitch tables. UniTrainer processes gradients through three decoupled stages:
 
 1. **Stage 1 — Import Conditioning (`route-engine::condition_route`)**:
    - Haversine cumulative distance computation (rejecting degenerate < 2 point or zero-length tracks).
