@@ -366,5 +366,64 @@
     "placeholders": {
       "percent": { "type": "String" }
     }
-  }
+  },
+
+  "navSettings": "Settings",
+  "settingsHeaderTitle": "Settings — Rider, Bike & Devices",
+  "settingsRiderCardTitle": "Rider & Bike Profile",
+  "settingsTotalMassChip": "Total System Mass: {massKg} kg",
+  "@settingsTotalMassChip": {
+    "placeholders": {
+      "massKg": { "type": "String" }
+    }
+  },
+  "settingsSavedToEngine": "Synced to physics engine",
+  "settingsRiderWeight": "Rider Weight",
+  "settingsBikeWeight": "Bike Weight",
+  "settingsBikeType": "Bike Type",
+  "bikeTypeRoad": "Road",
+  "bikeTypeTt": "TT / Aero",
+  "bikeTypeGravel": "Gravel",
+  "bikeTypeMtb": "MTB",
+  "settingsRidingPosition": "Riding Position",
+  "posTops": "Tops / Upright",
+  "posHoods": "Hoods",
+  "posDrops": "Drops",
+  "posAero": "Aero / TT Bars",
+  "settingsAeroCda": "Aero Drag (CdA)",
+  "settingsRollingCrr": "Rolling Res. (Crr)",
+  "settingsWheelCirc": "Wheel Circ.",
+  "settingsFtp": "FTP",
+  "settingsMaxHr": "Max Heart Rate",
+
+  "settingsTrainerCardTitle": "Smart Trainer Connection",
+  "settingsTrainerBleNote": "Universal connector (FTMS, Tacx FE-C, Wahoo legacy, virtual power). Live BLE hardware scanning arrives in M2; select any trainer profile below to test negotiation and custom quirks now.",
+  "settingsActiveProtocol": "Active Protocol",
+  "settingsTrainerProfile": "Trainer Model / Profile",
+  "btnConnectTrainer": "Connect Trainer",
+  "settingsQuirkOverrides": "Custom Trainer Quirk Overrides",
+  "settingsMinPeriod": "Min Command Period",
+  "settingsErgLag": "ERG Response Lag",
+  "settingsGradeBias": "Grade Scale Bias",
+  "settingsNegGrade": "Negative Grade (Downhill Drive)",
+  "btnApplyOverrides": "Apply Overrides",
+  "btnResetOverrides": "Reset Defaults",
+
+  "settingsSensorsCardTitle": "Sensors & Accessories",
+  "sensorHrTitle": "Heart Rate Monitor",
+  "sensorHrSubtitle": "BLE HRS (0x180D)",
+  "sensorPmTitle": "External Power Meter",
+  "sensorPmSubtitle": "BLE CPS (0x1818)",
+  "sensorPowerMatchTitle": "PowerMatch (Prefer External Power Meter)",
+  "sensorPowerMatchSubtitle": "Anti-windup PI control keeps trainer resistance locked to your crank/pedal power meter",
+  "sensorCscTitle": "Speed / Cadence Sensor",
+  "sensorCscSubtitle": "BLE CSC (0x1816) — enables virtual power for classic trainers",
+  "sensorCoreTitle": "CORE Body Temperature Sensor",
+  "sensorCoreSubtitle": "greenTEG CORE BLE — drives closed-loop thermal fan & FIT developer fields",
+  "sensorPitchTitle": "Smart Bike Pitch Actuator",
+  "sensorPitchSubtitle": "Elite Rizer / Wahoo KICKR CLIMB / DIY bridge",
+  "sensorFanTitle": "Smart Fan",
+  "sensorFanSubtitle": "Wahoo Headwind / Elite Aria / MQTT-ESPHome",
+  "sensorStatusConnected": "Connected (Sim)",
+  "sensorStatusDisconnected": "Disconnected"
 }

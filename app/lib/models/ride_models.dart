@@ -688,6 +688,107 @@ class SessionSummaryModel {
   }
 }
 
+/// Bike type presets providing realistic default mass, rolling resistance (Crr),
+/// wheel circumference, and aerodynamic drag offset.
+enum BikeTypePreset {
+  road(
+    defaultBikeMassKg: 8.0,
+    defaultCrr: 0.0040,
+    defaultWheelCircumferenceM: 2.105,
+    cdaOffsetM2: 0.0,
+  ),
+  tt(
+    defaultBikeMassKg: 8.5,
+    defaultCrr: 0.0036,
+    defaultWheelCircumferenceM: 2.105,
+    cdaOffsetM2: -0.02,
+  ),
+  gravel(
+    defaultBikeMassKg: 9.5,
+    defaultCrr: 0.0065,
+    defaultWheelCircumferenceM: 2.200,
+    cdaOffsetM2: 0.03,
+  ),
+  mtb(
+    defaultBikeMassKg: 12.0,
+    defaultCrr: 0.0095,
+    defaultWheelCircumferenceM: 2.300,
+    cdaOffsetM2: 0.08,
+  );
+
+  const BikeTypePreset({
+    required this.defaultBikeMassKg,
+    required this.defaultCrr,
+    required this.defaultWheelCircumferenceM,
+    required this.cdaOffsetM2,
+  });
+
+  final double defaultBikeMassKg;
+  final double defaultCrr;
+  final double defaultWheelCircumferenceM;
+  final double cdaOffsetM2;
+}
+
+/// Riding posture presets determining baseline aerodynamic drag area (CdA).
+enum RidingPositionPreset {
+  tops(baseCdaM2: 0.38),
+  hoods(baseCdaM2: 0.32),
+  drops(baseCdaM2: 0.28),
+  aero(baseCdaM2: 0.23);
+
+  const RidingPositionPreset({required this.baseCdaM2});
+
+  final double baseCdaM2;
+
+  /// Computes combined aerodynamic drag area `CdA` (m²) for [bikeType].
+  double effectiveCdaM2(BikeTypePreset bikeType) {
+    return (baseCdaM2 + bikeType.cdaOffsetM2).clamp(0.18, 0.55);
+  }
+}
+
+/// Active sensor and accessory connection toggles managed in Settings.
+class SensorConnectionConfig {
+  const SensorConnectionConfig({
+    this.heartRateConnected = true,
+    this.externalPowerMeterConnected = false,
+    this.powerMatchEnabled = false,
+    this.cadenceSpeedConnected = true,
+    this.coreTempConnected = true,
+    this.smartPitchConnected = false,
+    this.smartFanConnected = true,
+  });
+
+  final bool heartRateConnected;
+  final bool externalPowerMeterConnected;
+  final bool powerMatchEnabled;
+  final bool cadenceSpeedConnected;
+  final bool coreTempConnected;
+  final bool smartPitchConnected;
+  final bool smartFanConnected;
+
+  SensorConnectionConfig copyWith({
+    bool? heartRateConnected,
+    bool? externalPowerMeterConnected,
+    bool? powerMatchEnabled,
+    bool? cadenceSpeedConnected,
+    bool? coreTempConnected,
+    bool? smartPitchConnected,
+    bool? smartFanConnected,
+  }) {
+    return SensorConnectionConfig(
+      heartRateConnected: heartRateConnected ?? this.heartRateConnected,
+      externalPowerMeterConnected:
+          externalPowerMeterConnected ?? this.externalPowerMeterConnected,
+      powerMatchEnabled: powerMatchEnabled ?? this.powerMatchEnabled,
+      cadenceSpeedConnected:
+          cadenceSpeedConnected ?? this.cadenceSpeedConnected,
+      coreTempConnected: coreTempConnected ?? this.coreTempConnected,
+      smartPitchConnected: smartPitchConnected ?? this.smartPitchConnected,
+      smartFanConnected: smartFanConnected ?? this.smartFanConnected,
+    );
+  }
+}
+
 /// Rider profile payload matching `core-domain::RiderProfile`.
 class RiderProfileModel {
   const RiderProfileModel({
@@ -708,20 +809,25 @@ class RiderProfileModel {
   final double dragAreaCdaM2;
   final double wheelCircumferenceM;
 
+  double get totalMassKg => riderMassKg + bikeMassKg;
+
   RiderProfileModel copyWith({
     double? riderMassKg,
     double? bikeMassKg,
     double? ftpWatts,
     int? maxHeartRateBpm,
+    double? rollingResistanceCrr,
+    double? dragAreaCdaM2,
+    double? wheelCircumferenceM,
   }) {
     return RiderProfileModel(
       riderMassKg: riderMassKg ?? this.riderMassKg,
       bikeMassKg: bikeMassKg ?? this.bikeMassKg,
       ftpWatts: ftpWatts ?? this.ftpWatts,
       maxHeartRateBpm: maxHeartRateBpm ?? this.maxHeartRateBpm,
-      rollingResistanceCrr: rollingResistanceCrr,
-      dragAreaCdaM2: dragAreaCdaM2,
-      wheelCircumferenceM: wheelCircumferenceM,
+      rollingResistanceCrr: rollingResistanceCrr ?? this.rollingResistanceCrr,
+      dragAreaCdaM2: dragAreaCdaM2 ?? this.dragAreaCdaM2,
+      wheelCircumferenceM: wheelCircumferenceM ?? this.wheelCircumferenceM,
     );
   }
 

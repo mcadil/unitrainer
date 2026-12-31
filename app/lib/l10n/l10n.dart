@@ -58,3 +58,33 @@ extension CustomBlockTypeL10n on CustomBlockType {
     }
   }
 }
+
+extension BikeTypePresetL10n on BikeTypePreset {
+  String localizedLabel(AppLocalizations l10n) {
+    switch (this) {
+      case BikeTypePreset.road:
+        return l10n.bikeTypeRoad;
+      case BikeTypePreset.tt:
+        return l10n.bikeTypeTt;
+      case BikeTypePreset.gravel:
+        return l10n.bikeTypeGravel;
+      case BikeTypePreset.mtb:
+        return l10n.bikeTypeMtb;
+    }
+  }
+}
+
+extension RidingPositionPresetL10n on RidingPositionPreset {
+  String localizedLabel(AppLocalizations l10n) {
+    switch (this) {
+      case RidingPositionPreset.tops:
+        return l10n.posTops;
+      case RidingPositionPreset.hoods:
+        return l10n.posHoods;
+      case RidingPositionPreset.drops:
+        return l10n.posDrops;
+      case RidingPositionPreset.aero:
+        return l10n.posAero;
+    }
+  }
+}

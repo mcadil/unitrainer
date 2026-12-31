@@ -691,4 +691,165 @@ class AppLocalizationsCs extends AppLocalizations {
   String debugValFanOverride(String percent) {
     return '$percent% (BEZPEČN. 100%)';
   }
+
+  @override
+  String get navSettings => 'Nastavení';
+
+  @override
+  String get settingsHeaderTitle => 'Nastavení — Jezdec, kolo a zařízení';
+
+  @override
+  String get settingsRiderCardTitle => 'Profil jezdce a kola';
+
+  @override
+  String settingsTotalMassChip(String massKg) {
+    return 'Celková hmotnost soustavy: $massKg kg';
+  }
+
+  @override
+  String get settingsSavedToEngine => 'Synchronizováno s fyzikálním enginem';
+
+  @override
+  String get settingsRiderWeight => 'Hmotnost jezdce';
+
+  @override
+  String get settingsBikeWeight => 'Hmotnost kola';
+
+  @override
+  String get settingsBikeType => 'Typ kola';
+
+  @override
+  String get bikeTypeRoad => 'Silniční';
+
+  @override
+  String get bikeTypeTt => 'Časovka / Aero';
+
+  @override
+  String get bikeTypeGravel => 'Gravel';
+
+  @override
+  String get bikeTypeMtb => 'Horské (MTB)';
+
+  @override
+  String get settingsRidingPosition => 'Jízdní pozice';
+
+  @override
+  String get posTops => 'Nahoře / Vzpřímeně';
+
+  @override
+  String get posHoods => 'Na pákách';
+
+  @override
+  String get posDrops => 'V obloucích';
+
+  @override
+  String get posAero => 'Aero / Hrazda';
+
+  @override
+  String get settingsAeroCda => 'Aerod. odpor (CdA)';
+
+  @override
+  String get settingsRollingCrr => 'Valivý odpor (Crr)';
+
+  @override
+  String get settingsWheelCirc => 'Obvod kola';
+
+  @override
+  String get settingsFtp => 'FTP';
+
+  @override
+  String get settingsMaxHr => 'Max. tepová frekvence';
+
+  @override
+  String get settingsTrainerCardTitle => 'Připojení chytrého trenažéru';
+
+  @override
+  String get settingsTrainerBleNote =>
+      'Univerzální konektor (FTMS, Tacx FE-C, starší Wahoo, virtuální výkon). Živé BLE skenování hardwaru přijde v M2; vyberte níže libovolný profil trenažéru pro okamžité otestování protokolu a úprav.';
+
+  @override
+  String get settingsActiveProtocol => 'Aktivní protokol';
+
+  @override
+  String get settingsTrainerProfile => 'Model / profil trenažéru';
+
+  @override
+  String get btnConnectTrainer => 'Připojit trenažér';
+
+  @override
+  String get settingsQuirkOverrides => 'Vlastní úpravy chování trenažéru';
+
+  @override
+  String get settingsMinPeriod => 'Min. perioda příkazů';
+
+  @override
+  String get settingsErgLag => 'Zpoždění ERG';
+
+  @override
+  String get settingsGradeBias => 'Korekce sklonu';
+
+  @override
+  String get settingsNegGrade => 'Záporný sklon (pohon z kopce)';
+
+  @override
+  String get btnApplyOverrides => 'Použít úpravy';
+
+  @override
+  String get btnResetOverrides => 'Obnovit výchozí';
+
+  @override
+  String get settingsSensorsCardTitle => 'Snímače a příslušenství';
+
+  @override
+  String get sensorHrTitle => 'Snímač tepové frekvence';
+
+  @override
+  String get sensorHrSubtitle => 'BLE HRS (0x180D)';
+
+  @override
+  String get sensorPmTitle => 'Externí wattmetr';
+
+  @override
+  String get sensorPmSubtitle => 'BLE CPS (0x1818)';
+
+  @override
+  String get sensorPowerMatchTitle =>
+      'PowerMatch (upřednostnit externí wattmetr)';
+
+  @override
+  String get sensorPowerMatchSubtitle =>
+      'PI regulace s ochranou proti saturaci drží odpor trenažéru podle wattmetru na klikách/pedálech';
+
+  @override
+  String get sensorCscTitle => 'Snímač rychlosti / kadence';
+
+  @override
+  String get sensorCscSubtitle =>
+      'BLE CSC (0x1816) — umožňuje virtuální výkon pro klasické trenažéry';
+
+  @override
+  String get sensorCoreTitle => 'Snímač tělesné teploty CORE';
+
+  @override
+  String get sensorCoreSubtitle =>
+      'greenTEG CORE BLE — řídí chytrý ventilátor a ukládá data do FIT';
+
+  @override
+  String get sensorPitchTitle => 'Naklápěč kola (simulace stoupání)';
+
+  @override
+  String get sensorPitchSubtitle =>
+      'Elite Rizer / Wahoo KICKR CLIMB / DIY most';
+
+  @override
+  String get sensorFanTitle => 'Chytrý ventilátor';
+
+  @override
+  String get sensorFanSubtitle => 'Wahoo Headwind / Elite Aria / MQTT-ESPHome';
+
+  @override
+  String get sensorStatusConnected => 'Připojeno (Sim)';
+
+  @override
+  String get sensorStatusDisconnected => 'Odpojeno';
 }

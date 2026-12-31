@@ -1289,6 +1289,312 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{percent}% (SAFETY 100%)'**
   String debugValFanOverride(String percent);
+
+  /// No description provided for @navSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get navSettings;
+
+  /// No description provided for @settingsHeaderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings — Rider, Bike & Devices'**
+  String get settingsHeaderTitle;
+
+  /// No description provided for @settingsRiderCardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rider & Bike Profile'**
+  String get settingsRiderCardTitle;
+
+  /// No description provided for @settingsTotalMassChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Total System Mass: {massKg} kg'**
+  String settingsTotalMassChip(String massKg);
+
+  /// No description provided for @settingsSavedToEngine.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced to physics engine'**
+  String get settingsSavedToEngine;
+
+  /// No description provided for @settingsRiderWeight.
+  ///
+  /// In en, this message translates to:
+  /// **'Rider Weight'**
+  String get settingsRiderWeight;
+
+  /// No description provided for @settingsBikeWeight.
+  ///
+  /// In en, this message translates to:
+  /// **'Bike Weight'**
+  String get settingsBikeWeight;
+
+  /// No description provided for @settingsBikeType.
+  ///
+  /// In en, this message translates to:
+  /// **'Bike Type'**
+  String get settingsBikeType;
+
+  /// No description provided for @bikeTypeRoad.
+  ///
+  /// In en, this message translates to:
+  /// **'Road'**
+  String get bikeTypeRoad;
+
+  /// No description provided for @bikeTypeTt.
+  ///
+  /// In en, this message translates to:
+  /// **'TT / Aero'**
+  String get bikeTypeTt;
+
+  /// No description provided for @bikeTypeGravel.
+  ///
+  /// In en, this message translates to:
+  /// **'Gravel'**
+  String get bikeTypeGravel;
+
+  /// No description provided for @bikeTypeMtb.
+  ///
+  /// In en, this message translates to:
+  /// **'MTB'**
+  String get bikeTypeMtb;
+
+  /// No description provided for @settingsRidingPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'Riding Position'**
+  String get settingsRidingPosition;
+
+  /// No description provided for @posTops.
+  ///
+  /// In en, this message translates to:
+  /// **'Tops / Upright'**
+  String get posTops;
+
+  /// No description provided for @posHoods.
+  ///
+  /// In en, this message translates to:
+  /// **'Hoods'**
+  String get posHoods;
+
+  /// No description provided for @posDrops.
+  ///
+  /// In en, this message translates to:
+  /// **'Drops'**
+  String get posDrops;
+
+  /// No description provided for @posAero.
+  ///
+  /// In en, this message translates to:
+  /// **'Aero / TT Bars'**
+  String get posAero;
+
+  /// No description provided for @settingsAeroCda.
+  ///
+  /// In en, this message translates to:
+  /// **'Aero Drag (CdA)'**
+  String get settingsAeroCda;
+
+  /// No description provided for @settingsRollingCrr.
+  ///
+  /// In en, this message translates to:
+  /// **'Rolling Res. (Crr)'**
+  String get settingsRollingCrr;
+
+  /// No description provided for @settingsWheelCirc.
+  ///
+  /// In en, this message translates to:
+  /// **'Wheel Circ.'**
+  String get settingsWheelCirc;
+
+  /// No description provided for @settingsFtp.
+  ///
+  /// In en, this message translates to:
+  /// **'FTP'**
+  String get settingsFtp;
+
+  /// No description provided for @settingsMaxHr.
+  ///
+  /// In en, this message translates to:
+  /// **'Max Heart Rate'**
+  String get settingsMaxHr;
+
+  /// No description provided for @settingsTrainerCardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart Trainer Connection'**
+  String get settingsTrainerCardTitle;
+
+  /// No description provided for @settingsTrainerBleNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Universal connector (FTMS, Tacx FE-C, Wahoo legacy, virtual power). Live BLE hardware scanning arrives in M2; select any trainer profile below to test negotiation and custom quirks now.'**
+  String get settingsTrainerBleNote;
+
+  /// No description provided for @settingsActiveProtocol.
+  ///
+  /// In en, this message translates to:
+  /// **'Active Protocol'**
+  String get settingsActiveProtocol;
+
+  /// No description provided for @settingsTrainerProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Trainer Model / Profile'**
+  String get settingsTrainerProfile;
+
+  /// No description provided for @btnConnectTrainer.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect Trainer'**
+  String get btnConnectTrainer;
+
+  /// No description provided for @settingsQuirkOverrides.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Trainer Quirk Overrides'**
+  String get settingsQuirkOverrides;
+
+  /// No description provided for @settingsMinPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'Min Command Period'**
+  String get settingsMinPeriod;
+
+  /// No description provided for @settingsErgLag.
+  ///
+  /// In en, this message translates to:
+  /// **'ERG Response Lag'**
+  String get settingsErgLag;
+
+  /// No description provided for @settingsGradeBias.
+  ///
+  /// In en, this message translates to:
+  /// **'Grade Scale Bias'**
+  String get settingsGradeBias;
+
+  /// No description provided for @settingsNegGrade.
+  ///
+  /// In en, this message translates to:
+  /// **'Negative Grade (Downhill Drive)'**
+  String get settingsNegGrade;
+
+  /// No description provided for @btnApplyOverrides.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply Overrides'**
+  String get btnApplyOverrides;
+
+  /// No description provided for @btnResetOverrides.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset Defaults'**
+  String get btnResetOverrides;
+
+  /// No description provided for @settingsSensorsCardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensors & Accessories'**
+  String get settingsSensorsCardTitle;
+
+  /// No description provided for @sensorHrTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart Rate Monitor'**
+  String get sensorHrTitle;
+
+  /// No description provided for @sensorHrSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'BLE HRS (0x180D)'**
+  String get sensorHrSubtitle;
+
+  /// No description provided for @sensorPmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'External Power Meter'**
+  String get sensorPmTitle;
+
+  /// No description provided for @sensorPmSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'BLE CPS (0x1818)'**
+  String get sensorPmSubtitle;
+
+  /// No description provided for @sensorPowerMatchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'PowerMatch (Prefer External Power Meter)'**
+  String get sensorPowerMatchTitle;
+
+  /// No description provided for @sensorPowerMatchSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Anti-windup PI control keeps trainer resistance locked to your crank/pedal power meter'**
+  String get sensorPowerMatchSubtitle;
+
+  /// No description provided for @sensorCscTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed / Cadence Sensor'**
+  String get sensorCscTitle;
+
+  /// No description provided for @sensorCscSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'BLE CSC (0x1816) — enables virtual power for classic trainers'**
+  String get sensorCscSubtitle;
+
+  /// No description provided for @sensorCoreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'CORE Body Temperature Sensor'**
+  String get sensorCoreTitle;
+
+  /// No description provided for @sensorCoreSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'greenTEG CORE BLE — drives closed-loop thermal fan & FIT developer fields'**
+  String get sensorCoreSubtitle;
+
+  /// No description provided for @sensorPitchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart Bike Pitch Actuator'**
+  String get sensorPitchTitle;
+
+  /// No description provided for @sensorPitchSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Elite Rizer / Wahoo KICKR CLIMB / DIY bridge'**
+  String get sensorPitchSubtitle;
+
+  /// No description provided for @sensorFanTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart Fan'**
+  String get sensorFanTitle;
+
+  /// No description provided for @sensorFanSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wahoo Headwind / Elite Aria / MQTT-ESPHome'**
+  String get sensorFanSubtitle;
+
+  /// No description provided for @sensorStatusConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected (Sim)'**
+  String get sensorStatusConnected;
+
+  /// No description provided for @sensorStatusDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnected'**
+  String get sensorStatusDisconnected;
 }
 
 class _AppLocalizationsDelegate

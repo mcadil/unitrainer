@@ -9,6 +9,7 @@ import 'data/sample_routes.dart';
 import 'features/debug/debug_overlay.dart';
 import 'features/ride_hud/ride_screen.dart';
 import 'features/routes/routes_screen.dart';
+import 'features/settings/settings_screen.dart';
 import 'features/sync/sync_screen.dart';
 import 'features/workouts/workouts_screen.dart';
 import 'l10n/l10n.dart';
@@ -19,7 +20,7 @@ void main() {
   runApp(const UniTrainerApp());
 }
 
-/// Root Flutter application wiring the 4 core views to a single
+/// Root Flutter application wiring the 5 core views to a single
 /// [UniTrainerEngine] backed by `libunitrainer_ffi`.
 class UniTrainerApp extends StatefulWidget {
   const UniTrainerApp({
@@ -51,6 +52,9 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
   Locale? _localeOverride;
 
   RiderProfileModel _profile = const RiderProfileModel();
+  BikeTypePreset _bikeType = BikeTypePreset.road;
+  RidingPositionPreset _ridingPosition = RidingPositionPreset.hoods;
+  SensorConnectionConfig _sensorConfig = const SensorConnectionConfig();
   List<WorkoutCatalogEntry> _workouts = const [];
   LoadedRouteInfo? _activeRoute;
   String? _activeWorkoutName;
@@ -311,14 +315,51 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
     _stepSimulation(1.0);
   }
 
-  void _applyFtpResult(double newFtpWatts) {
-    final updated = _profile.copyWith(ftpWatts: newFtpWatts);
+  void _updateRiderProfile(RiderProfileModel updated) {
+    final ftpChanged = (updated.ftpWatts - _profile.ftpWatts).abs() > 0.01;
     _engine.setRiderProfile(updated);
     setState(() {
       _profile = updated;
-      _workouts = _engine.listWorkouts();
+      if (ftpChanged) {
+        _workouts = _engine.listWorkouts();
+      }
     });
     _refreshDebugSnapshotIfVisible();
+  }
+
+  void _onBikeTypeChanged(BikeTypePreset type) {
+    setState(() => _bikeType = type);
+    _updateRiderProfile(
+      _profile.copyWith(
+        bikeMassKg: type.defaultBikeMassKg,
+        rollingResistanceCrr: type.defaultCrr,
+        wheelCircumferenceM: type.defaultWheelCircumferenceM,
+        dragAreaCdaM2: _ridingPosition.effectiveCdaM2(type),
+      ),
+    );
+  }
+
+  void _onRidingPositionChanged(RidingPositionPreset position) {
+    setState(() => _ridingPosition = position);
+    _updateRiderProfile(
+      _profile.copyWith(
+        dragAreaCdaM2: position.effectiveCdaM2(_bikeType),
+      ),
+    );
+  }
+
+  void _applyTrainerOverrides(QuirkOverridesInput overrides) {
+    _engine.setTrainerOverrides(overrides);
+    _refreshDebugSnapshotIfVisible(force: true);
+  }
+
+  void _resetTrainerOverrides() {
+    _engine.setTrainerOverrides(const QuirkOverridesInput());
+    _refreshDebugSnapshotIfVisible(force: true);
+  }
+
+  void _applyFtpResult(double newFtpWatts) {
+    _updateRiderProfile(_profile.copyWith(ftpWatts: newFtpWatts));
   }
 
   Uint8List? _exportFit() => _engine.exportFit();
@@ -429,6 +470,21 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
         onGetSummary: _getSummary,
         onSeedSampleTelemetry: _seedSampleTelemetry,
       ),
+      SettingsScreen(
+        profile: _profile,
+        bikeType: _bikeType,
+        ridingPosition: _ridingPosition,
+        quirkProfiles: _quirkProfiles,
+        connectorInfo: _debugSnapshot?.connector,
+        sensorConfig: _sensorConfig,
+        onProfileChanged: _updateRiderProfile,
+        onBikeTypeChanged: _onBikeTypeChanged,
+        onRidingPositionChanged: _onRidingPositionChanged,
+        onConnectTrainerProfile: _selectSimulatedTrainerProfile,
+        onApplyTrainerOverrides: _applyTrainerOverrides,
+        onResetTrainerOverrides: _resetTrainerOverrides,
+        onSensorConfigChanged: (cfg) => setState(() => _sensorConfig = cfg),
+      ),
     ];
 
     return MaterialApp(
@@ -466,6 +522,11 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
               icon: Icons.sync_outlined,
               selected: Icons.sync,
               label: l10n.navSync,
+            ),
+            (
+              icon: Icons.settings_outlined,
+              selected: Icons.settings,
+              label: l10n.navSettings,
             ),
           ];
 

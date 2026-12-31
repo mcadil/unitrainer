@@ -688,4 +688,165 @@ class AppLocalizationsEn extends AppLocalizations {
   String debugValFanOverride(String percent) {
     return '$percent% (SAFETY 100%)';
   }
+
+  @override
+  String get navSettings => 'Settings';
+
+  @override
+  String get settingsHeaderTitle => 'Settings — Rider, Bike & Devices';
+
+  @override
+  String get settingsRiderCardTitle => 'Rider & Bike Profile';
+
+  @override
+  String settingsTotalMassChip(String massKg) {
+    return 'Total System Mass: $massKg kg';
+  }
+
+  @override
+  String get settingsSavedToEngine => 'Synced to physics engine';
+
+  @override
+  String get settingsRiderWeight => 'Rider Weight';
+
+  @override
+  String get settingsBikeWeight => 'Bike Weight';
+
+  @override
+  String get settingsBikeType => 'Bike Type';
+
+  @override
+  String get bikeTypeRoad => 'Road';
+
+  @override
+  String get bikeTypeTt => 'TT / Aero';
+
+  @override
+  String get bikeTypeGravel => 'Gravel';
+
+  @override
+  String get bikeTypeMtb => 'MTB';
+
+  @override
+  String get settingsRidingPosition => 'Riding Position';
+
+  @override
+  String get posTops => 'Tops / Upright';
+
+  @override
+  String get posHoods => 'Hoods';
+
+  @override
+  String get posDrops => 'Drops';
+
+  @override
+  String get posAero => 'Aero / TT Bars';
+
+  @override
+  String get settingsAeroCda => 'Aero Drag (CdA)';
+
+  @override
+  String get settingsRollingCrr => 'Rolling Res. (Crr)';
+
+  @override
+  String get settingsWheelCirc => 'Wheel Circ.';
+
+  @override
+  String get settingsFtp => 'FTP';
+
+  @override
+  String get settingsMaxHr => 'Max Heart Rate';
+
+  @override
+  String get settingsTrainerCardTitle => 'Smart Trainer Connection';
+
+  @override
+  String get settingsTrainerBleNote =>
+      'Universal connector (FTMS, Tacx FE-C, Wahoo legacy, virtual power). Live BLE hardware scanning arrives in M2; select any trainer profile below to test negotiation and custom quirks now.';
+
+  @override
+  String get settingsActiveProtocol => 'Active Protocol';
+
+  @override
+  String get settingsTrainerProfile => 'Trainer Model / Profile';
+
+  @override
+  String get btnConnectTrainer => 'Connect Trainer';
+
+  @override
+  String get settingsQuirkOverrides => 'Custom Trainer Quirk Overrides';
+
+  @override
+  String get settingsMinPeriod => 'Min Command Period';
+
+  @override
+  String get settingsErgLag => 'ERG Response Lag';
+
+  @override
+  String get settingsGradeBias => 'Grade Scale Bias';
+
+  @override
+  String get settingsNegGrade => 'Negative Grade (Downhill Drive)';
+
+  @override
+  String get btnApplyOverrides => 'Apply Overrides';
+
+  @override
+  String get btnResetOverrides => 'Reset Defaults';
+
+  @override
+  String get settingsSensorsCardTitle => 'Sensors & Accessories';
+
+  @override
+  String get sensorHrTitle => 'Heart Rate Monitor';
+
+  @override
+  String get sensorHrSubtitle => 'BLE HRS (0x180D)';
+
+  @override
+  String get sensorPmTitle => 'External Power Meter';
+
+  @override
+  String get sensorPmSubtitle => 'BLE CPS (0x1818)';
+
+  @override
+  String get sensorPowerMatchTitle =>
+      'PowerMatch (Prefer External Power Meter)';
+
+  @override
+  String get sensorPowerMatchSubtitle =>
+      'Anti-windup PI control keeps trainer resistance locked to your crank/pedal power meter';
+
+  @override
+  String get sensorCscTitle => 'Speed / Cadence Sensor';
+
+  @override
+  String get sensorCscSubtitle =>
+      'BLE CSC (0x1816) — enables virtual power for classic trainers';
+
+  @override
+  String get sensorCoreTitle => 'CORE Body Temperature Sensor';
+
+  @override
+  String get sensorCoreSubtitle =>
+      'greenTEG CORE BLE — drives closed-loop thermal fan & FIT developer fields';
+
+  @override
+  String get sensorPitchTitle => 'Smart Bike Pitch Actuator';
+
+  @override
+  String get sensorPitchSubtitle =>
+      'Elite Rizer / Wahoo KICKR CLIMB / DIY bridge';
+
+  @override
+  String get sensorFanTitle => 'Smart Fan';
+
+  @override
+  String get sensorFanSubtitle => 'Wahoo Headwind / Elite Aria / MQTT-ESPHome';
+
+  @override
+  String get sensorStatusConnected => 'Connected (Sim)';
+
+  @override
+  String get sensorStatusDisconnected => 'Disconnected';
 }

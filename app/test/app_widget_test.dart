@@ -92,6 +92,13 @@ Future<void> _pumpAppAcrossAllTabs(
   expect(find.text('GPX 1.1 Verification'), findsOneWidget);
   expect(find.textContaining('<power>: true'), findsOneWidget);
 
+  // Navigate to Settings tab and verify all 3 cards render cleanly.
+  await tester.tap(find.text('Settings'));
+  await tester.pumpAndSettle();
+  expect(find.byKey(const Key('settings_rider_card')), findsOneWidget);
+  expect(find.byKey(const Key('settings_trainer_card')), findsOneWidget);
+  expect(find.byKey(const Key('settings_sensors_card')), findsOneWidget);
+
   expect(tester.takeException(), isNull);
 }
 
@@ -264,6 +271,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Export a cloudová synchronizace'), findsOneWidget);
 
+    await tester.tap(find.text('Nastavení'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('settings_rider_card')), findsOneWidget);
+    expect(find.text('Profil jezdce a kola'), findsOneWidget);
+
     expect(tester.takeException(), isNull);
   }
 
@@ -277,5 +289,103 @@ void main() {
     tester,
   ) async {
     await verifyCzechAndLiveSwitch(tester, viewportSize: const Size(390, 844));
+  });
+
+  Future<void> verifySettingsScreen(
+    WidgetTester tester, {
+    required Size viewportSize,
+  }) async {
+    final engine = UniTrainerEngine.open(libraryPath: _resolveLibraryPath());
+    addTearDown(engine.dispose);
+
+    tester.view.physicalSize = viewportSize;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(
+      UniTrainerApp(engine: engine, locale: const Locale('en')),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+
+    // Default total mass: 75.0 kg rider + 8.5 kg road bike = 83.5 kg.
+    expect(find.byKey(const Key('settings_total_mass_chip')), findsOneWidget);
+    expect(find.textContaining('83.5 kg'), findsOneWidget);
+
+    // Selecting MTB updates bike weight (12.0 kg), total mass (87.0 kg), and Crr (0.0095).
+    await tester.ensureVisible(find.byKey(const Key('bike_type_mtb')));
+    await tester.tap(find.byKey(const Key('bike_type_mtb')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('87.0 kg'), findsOneWidget);
+    expect(find.text('0.0095'), findsOneWidget);
+
+    // Selecting Aero position on MTB updates CdA to 0.23 + 0.08 = 0.31 m².
+    await tester.ensureVisible(find.byKey(const Key('riding_pos_aero')));
+    await tester.tap(find.byKey(const Key('riding_pos_aero')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('0.31 m²'), findsOneWidget);
+
+    // Connect a specific smart trainer profile (Tacx Vortex / FE-C) and verify Rust connector state.
+    await tester.ensureVisible(find.byKey(const Key('settings_trainer_dropdown')));
+    await tester.tap(find.byKey(const Key('settings_trainer_dropdown')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.textContaining('Tacx Vortex / Bushido / Genius (FE-C)').last,
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('settings_connect_trainer_btn')));
+    await tester.tap(find.byKey(const Key('settings_connect_trainer_btn')));
+    await tester.pumpAndSettle();
+
+    final afterConnect = engine.getDebugInfo().connector;
+    expect(afterConnect.activeProtocol, 'TacxFec');
+    expect(afterConnect.matchedProfileId, 'tacx-legacy-fec');
+
+    // Apply and reset custom quirk overrides via Rust FFI.
+    final initialNegGrade = afterConnect.supportsNegativeGrade;
+    await tester.ensureVisible(find.byKey(const Key('settings_neg_grade_switch')));
+    await tester.tap(find.byKey(const Key('settings_neg_grade_switch')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('settings_apply_overrides_btn')));
+    await tester.tap(find.byKey(const Key('settings_apply_overrides_btn')));
+    await tester.pumpAndSettle();
+    expect(
+      engine.getDebugInfo().connector.supportsNegativeGrade,
+      !initialNegGrade,
+    );
+
+    await tester.ensureVisible(find.byKey(const Key('settings_reset_overrides_btn')));
+    await tester.tap(find.byKey(const Key('settings_reset_overrides_btn')));
+    await tester.pumpAndSettle();
+    expect(
+      engine.getDebugInfo().connector.supportsNegativeGrade,
+      initialNegGrade,
+    );
+
+    // Enabling External Power Meter reveals the PowerMatch switch.
+    expect(find.byKey(const Key('sensor_powermatch_switch')), findsNothing);
+    await tester.ensureVisible(find.byKey(const Key('sensor_pm_switch')));
+    await tester.tap(find.byKey(const Key('sensor_pm_switch')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('sensor_powermatch_switch')), findsOneWidget);
+
+    expect(tester.takeException(), isNull);
+  }
+
+  testWidgets('Settings screen syncs rider, bike, trainer, and sensors on desktop (1280x800)', (
+    tester,
+  ) async {
+    await verifySettingsScreen(tester, viewportSize: const Size(1280, 800));
+  });
+
+  testWidgets('Settings screen syncs rider, bike, trainer, and sensors on mobile (390x844)', (
+    tester,
+  ) async {
+    await verifySettingsScreen(tester, viewportSize: const Size(390, 844));
   });
 }
