@@ -1,0 +1,433 @@
+# Builds UniTrainer for all 5 platforms (Windows, Linux, Android, macOS, iOS)
+# and publishes a date-based GitHub Release separated by channel:
+#   - Alpha:   vYYYYMMDD-alpha   (prerelease, e.g. v20261231-alpha)
+#   - Beta:    vYYYYMMDD-beta    (prerelease, e.g. v20270115-beta)
+#   - Release: vYYYYMMDD-release (stable latest, e.g. v20270201-release)
+# Optional same-day rebuild suffix: .2, .3, ... (e.g. v20261231-alpha.2).
+name: release
+
+on:
+  push:
+    tags:
+      - 'v[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-alpha'
+      - 'v[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-alpha.*'
+      - 'v[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-beta'
+      - 'v[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-beta.*'
+      - 'v[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-release'
+      - 'v[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-release.*'
+      - 'v[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: 'Release channel'
+        required: true
+        default: 'alpha'
+        type: choice
+        options:
+          - alpha
+          - beta
+          - release
+      date:
+        description: 'Release date (YYYYMMDD, leave empty for UTC today)'
+        required: false
+        default: ''
+        type: string
+      suffix:
+        description: 'Optional rebuild suffix (e.g. 2 produces -alpha.2)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    name: Prepare release metadata
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag_name: ${{ steps.meta.outputs.tag_name }}
+      channel: ${{ steps.meta.outputs.channel }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
+      is_latest: ${{ steps.meta.outputs.is_latest }}
+      release_title: ${{ steps.meta.outputs.release_title }}
+    steps:
+      - id: meta
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            date_str="${{ inputs.date }}"
+            if [[ -z "$date_str" ]]; then
+              date_str="$(date -u +%Y%m%d)"
+            fi
+            if [[ ! "$date_str" =~ ^[0-9]{8}$ ]]; then
+              echo "Invalid date '$date_str' (expected YYYYMMDD)" >&2
+              exit 1
+            fi
+            channel="${{ inputs.channel }}"
+            tag_name="v${date_str}-${channel}"
+            if [[ -n "${{ inputs.suffix }}" ]]; then
+              tag_name="${tag_name}.${{ inputs.suffix }}"
+            fi
+          else
+            tag_name="${GITHUB_REF_NAME}"
+            if [[ "$tag_name" =~ ^v[0-9]{8}-alpha(\.[0-9]+)?$ ]]; then
+              channel="alpha"
+            elif [[ "$tag_name" =~ ^v[0-9]{8}-beta(\.[0-9]+)?$ ]]; then
+              channel="beta"
+            elif [[ "$tag_name" =~ ^v[0-9]{8}(-release(\.[0-9]+)?)?$ ]]; then
+              channel="release"
+            else
+              echo "Unsupported release tag format: $tag_name" >&2
+              exit 1
+            fi
+          fi
+
+          if [[ "$channel" == "release" ]]; then
+            prerelease="false"
+            is_latest="true"
+          else
+            prerelease="true"
+            is_latest="false"
+          fi
+
+          echo "tag_name=$tag_name" >> "$GITHUB_OUTPUT"
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+          echo "is_latest=$is_latest" >> "$GITHUB_OUTPUT"
+          echo "release_title=UniTrainer ${tag_name}" >> "$GITHUB_OUTPUT"
+          echo "Prepared release: tag=$tag_name channel=$channel prerelease=$prerelease"
+
+  build_windows:
+    name: Build Windows (x64)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Format, lint and test (Rust + Flutter)
+        run: dart run tool/build.dart check
+
+      - name: Build Windows release bundle
+        run: dart run tool/build.dart build --target=windows --release
+
+      - name: Verify and zip Windows bundle
+        shell: pwsh
+        run: |
+          $dir = "app/build/windows/x64/runner/Release"
+          $requiredFiles = @(
+            "$dir/unitrainer_app.exe",
+            "$dir/unitrainer_ffi.dll",
+            "$dir/flutter_windows.dll",
+            "$dir/data/app.so",
+            "$dir/data/icudtl.dat"
+          )
+          foreach ($f in $requiredFiles) {
+            if (-not (Test-Path -Path $f -PathType Leaf)) {
+              throw "Missing required Windows bundle file: $f"
+            }
+          }
+          if (-not (Test-Path -Path "$dir/data/flutter_assets" -PathType Container)) {
+            throw "Missing required Windows bundle directory: $dir/data/flutter_assets"
+          }
+          @'
+          UniTrainer - Windows x64 Portable Release
+          ============================================
+
+          How to run:
+            1. Extract the entire zip archive to a folder (do NOT run directly from inside the zip).
+            2. Keep all files and the data\ folder together next to unitrainer_app.exe.
+            3. Double-click unitrainer_app.exe to start the app.
+
+          Troubleshooting:
+            - If Windows reports a missing VCRUNTIME140.dll or MSVCP140.dll, install the
+              official Microsoft Visual C++ Redistributable (x64):
+              https://aka.ms/vs/17/release/vc_redist.x64.exe
+            - Windows SmartScreen may warn on unsigned executables: choose "More info" -> "Run anyway".
+          '@ | Set-Content -Encoding UTF8 "$dir/README-WINDOWS.txt"
+
+          $stage = "release-stage/unitrainer-windows"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item -Recurse -Force "$dir/*" $stage
+          Compress-Archive -Path $stage -DestinationPath "unitrainer-windows-x64.zip" -Force
+          Get-Item "unitrainer-windows-x64.zip" | Select-Object Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: unitrainer-windows-x64.zip
+          if-no-files-found: error
+
+  build_linux:
+    name: Build Linux (x64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux desktop dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Format, lint and test (Rust + Flutter)
+        run: dart run tool/build.dart check
+
+      - name: Build Linux release bundle
+        run: dart run tool/build.dart build --target=linux --release
+
+      - name: Verify and archive Linux bundle
+        shell: bash
+        run: |
+          dir="app/build/linux/x64/release/bundle"
+          test -x "$dir/unitrainer_app"
+          test -f "$dir/lib/libunitrainer_ffi.so"
+          test -f "$dir/lib/libflutter_linux_gtk.so"
+          test -f "$dir/lib/libapp.so"
+          test -f "$dir/data/icudtl.dat"
+          test -d "$dir/data/flutter_assets"
+          tar -czf unitrainer-linux-x64.tar.gz -C "$dir" .
+          ls -lh unitrainer-linux-x64.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: unitrainer-linux-x64.tar.gz
+          if-no-files-found: error
+
+  build_android:
+    name: Build Android (APK)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android, armv7-linux-androideabi
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          key: android
+      - uses: taiki-e/install-action@cargo-ndk
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Configure Android NDK
+        shell: bash
+        run: |
+          ndk_root="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/ndk"
+          if [[ -z "${ANDROID_NDK_HOME:-}" ]] && [[ -d "$ndk_root" ]]; then
+            latest_ndk="$(ls -1 "$ndk_root" | sort -V | tail -n 1)"
+            echo "ANDROID_NDK_HOME=${ndk_root}/${latest_ndk}" >> "$GITHUB_ENV"
+            echo "Using NDK: ${ndk_root}/${latest_ndk}"
+          else
+            echo "ANDROID_NDK_HOME=${ANDROID_NDK_HOME:-<unset>}"
+          fi
+          ls -la "$ndk_root" || true
+
+      - name: Build Android release APK (Rust + Flutter)
+        run: dart run tool/build.dart build --target=android-apk --release
+
+      - name: Verify APK contains Rust FFI libraries
+        shell: bash
+        run: |
+          apk="app/build/app/outputs/flutter-apk/app-release.apk"
+          test -f "$apk"
+          unzip -l "$apk" | grep "lib/arm64-v8a/libunitrainer_ffi.so"
+          unzip -l "$apk" | grep "lib/armeabi-v7a/libunitrainer_ffi.so"
+          cp "$apk" unitrainer-android-release.apk
+          ls -lh unitrainer-android-release.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-android
+          path: unitrainer-android-release.apk
+          if-no-files-found: error
+
+  build_macos:
+    name: Build macOS (app bundle)
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          key: macos
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Build macOS release bundle
+        run: dart run tool/build.dart build --target=macos --release
+
+      - name: Ad-hoc sign, verify, and archive macOS app
+        shell: bash
+        run: |
+          app_path="$(find app/build/macos/Build/Products/Release -maxdepth 1 -name '*.app' -type d | head -n 1)"
+          test -n "$app_path"
+          dylib="${app_path}/Contents/Frameworks/libunitrainer_ffi.dylib"
+          test -f "$dylib"
+          install_name_tool -id "@rpath/libunitrainer_ffi.dylib" "$dylib"
+          codesign --force --sign - "$dylib"
+          codesign --force --sign - --entitlements app/macos/Runner/Release.entitlements "$app_path"
+          codesign --verify --deep --strict "$app_path"
+
+          mkdir -p release-stage/unitrainer-macos
+          ditto "$app_path" "release-stage/unitrainer-macos/$(basename "$app_path")"
+          cat > release-stage/unitrainer-macos/README-MACOS.txt <<'EOF'
+          UniTrainer - macOS Portable Release (Ad-hoc Signed)
+          ===================================================
+
+          How to run:
+            1. Extract unitrainer-macos.zip and move unitrainer_app.app to Applications (or any folder).
+            2. Because this build is not Apple-notarized, clear Gatekeeper quarantine once in Terminal:
+                 xattr -cr /path/to/unitrainer_app.app
+            3. Double-click unitrainer_app.app (or right-click -> Open).
+          EOF
+          ditto -c -k --sequesterRsrc --keepParent release-stage/unitrainer-macos unitrainer-macos.zip
+          ls -lh unitrainer-macos.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: unitrainer-macos.zip
+          if-no-files-found: error
+
+  build_ios:
+    name: Build iOS (unsigned IPA)
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          key: ios
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Build unsigned iOS release app (Rust staticlib + Flutter)
+        run: dart run tool/build.dart build --target=ios --release --no-codesign
+
+      - name: Verify linked FFI symbols and package unsigned IPA
+        shell: bash
+        run: |
+          app_path="app/build/ios/iphoneos/Runner.app"
+          test -d "$app_path"
+          echo "Checking exported unitrainer_* symbols in Runner binary:"
+          nm -gU "$app_path/Runner" | grep "unitrainer_"
+          for sym in unitrainer_version unitrainer_engine_create unitrainer_engine_destroy unitrainer_execute_json unitrainer_export_fit unitrainer_export_gpx unitrainer_free_string unitrainer_free_bytes; do
+            nm -gU "$app_path/Runner" | grep -q "_${sym}$" || { echo "Missing FFI symbol: $sym" >&2; exit 1; }
+          done
+
+          rm -rf ios-ipa-stage
+          mkdir -p ios-ipa-stage/Payload
+          ditto "$app_path" ios-ipa-stage/Payload/Runner.app
+          (cd ios-ipa-stage && zip -rqy ../unitrainer-ios-unsigned.ipa Payload)
+          ls -lh unitrainer-ios-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-ios
+          path: unitrainer-ios-unsigned.ipa
+          if-no-files-found: error
+
+  publish_release:
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs:
+      - prepare
+      - build_windows
+      - build_linux
+      - build_android
+      - build_macos
+      - build_ios
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Compute SHA-256 checksums and publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ needs.prepare.outputs.tag_name }}
+          CHANNEL: ${{ needs.prepare.outputs.channel }}
+          PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+          IS_LATEST: ${{ needs.prepare.outputs.is_latest }}
+          RELEASE_TITLE: ${{ needs.prepare.outputs.release_title }}
+          TARGET_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          cd release-assets
+          ls -lh
+          sha256sum unitrainer-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+          cat > /tmp/release-notes.md <<EOF
+          **Channel:** \`${CHANNEL}\` | **Tag:** \`${TAG_NAME}\` | **Commit:** \`${TARGET_SHA:0:7}\`
+
+          Date-based releases use \`vYYYYMMDD-alpha\`, \`vYYYYMMDD-beta\`, and \`vYYYYMMDD-release\`.
+
+          ### Assets & Install Notes
+          - **Windows (x64):** \`unitrainer-windows-x64.zip\` — extract all files together (keep \`data/\` next to \`unitrainer_app.exe\`) and launch \`unitrainer_app.exe\`. See \`README-WINDOWS.txt\` inside.
+          - **Linux (x64):** \`unitrainer-linux-x64.tar.gz\` — extract with \`tar -xzf unitrainer-linux-x64.tar.gz\` and run \`./unitrainer_app\`.
+          - **Android:** \`unitrainer-android-release.apk\` — sideload directly onto an Android device (signed with debug key for alpha/testing; \`arm64-v8a\` + \`armeabi-v7a\`).
+          - **macOS:** \`unitrainer-macos.zip\` — ad-hoc signed bundle (not Apple-notarized). Run \`xattr -cr unitrainer_app.app\` once before opening.
+          - **iOS:** \`unitrainer-ios-unsigned.ipa\` — **unsigned** device build (no Apple Developer certificate in CI). Sideload via AltStore / Sideloadly / Xcode with your own signing identity.
+          - **Checksums:** \`SHA256SUMS.txt\`
+          EOF
+
+          flags=()
+          if [[ "$PRERELEASE" == "true" ]]; then
+            flags+=(--prerelease)
+          fi
+          if [[ "$IS_LATEST" == "true" ]]; then
+            flags+=(--latest)
+          else
+            flags+=(--latest=false)
+          fi
+
+          if gh release view "$TAG_NAME" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" --repo "${{ github.repository }}" --clobber ./*
+            gh release edit "$TAG_NAME" --repo "${{ github.repository }}" --title "$RELEASE_TITLE" --notes-file /tmp/release-notes.md "${flags[@]}"
+          else
+            gh release create "$TAG_NAME" --repo "${{ github.repository }}" --target "$TARGET_SHA" --title "$RELEASE_TITLE" --notes-file /tmp/release-notes.md "${flags[@]}" ./*
+          fi

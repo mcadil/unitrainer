@@ -1,1 +1,2 @@
 #include "Generated.xcconfig"
+OTHER_LDFLAGS[sdk=iphoneos*] = $(inherited) -force_load "$(SRCROOT)/../../rust/target/aarch64-apple-ios/release/libunitrainer_ffi.a" -u _unitrainer_version -u _unitrainer_engine_create -u _unitrainer_engine_destroy -u _unitrainer_execute_json -u _unitrainer_export_fit -u _unitrainer_export_gpx -u _unitrainer_free_string -u _unitrainer_free_bytes

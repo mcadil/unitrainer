@@ -63,6 +63,7 @@ class BuildOptions {
     required this.deviceId,
     required this.skipRust,
     required this.skipFlutter,
+    required this.noCodesign,
     required this.dryRun,
   });
 
@@ -72,6 +73,7 @@ class BuildOptions {
   final String? deviceId;
   final bool skipRust;
   final bool skipFlutter;
+  final bool noCodesign;
   final bool dryRun;
 
   /// Parses raw CLI arguments; returns `null` after printing an error if invalid.
@@ -82,6 +84,7 @@ class BuildOptions {
     String? deviceId;
     var skipRust = false;
     var skipFlutter = false;
+    var noCodesign = false;
     var dryRun = false;
 
     for (final arg in rawArgs) {
@@ -95,6 +98,8 @@ class BuildOptions {
         skipRust = true;
       } else if (arg == '--skip-flutter') {
         skipFlutter = true;
+      } else if (arg == '--no-codesign') {
+        noCodesign = true;
       } else if (arg == '--dry-run') {
         dryRun = true;
       } else if (arg.startsWith('--target=')) {
@@ -136,6 +141,7 @@ class BuildOptions {
       deviceId: deviceId,
       skipRust: skipRust,
       skipFlutter: skipFlutter,
+      noCodesign: noCodesign,
       dryRun: dryRun,
     );
   }
@@ -189,6 +195,7 @@ Flags:
   --device=<id>     Device ID forwarded as `-d <id>` for `run`
   --skip-rust       Skip Rust build/test steps
   --skip-flutter    Skip Flutter build/test steps
+  --no-codesign     Pass --no-codesign when building unsigned iOS archives
   --dry-run         Print commands and file staging steps without running them
 
 Examples:
@@ -699,9 +706,14 @@ class BuildRunner {
         workingDirectory: appDir,
       );
       await _runStep(
-        'Build Flutter iOS app ($profileName)',
+        'Build Flutter iOS app ($profileName${options.noCodesign ? ', no-codesign' : ''})',
         'flutter',
-        ['build', 'ios', options.release ? '--release' : '--debug'],
+        [
+          'build',
+          'ios',
+          options.release ? '--release' : '--debug',
+          if (options.noCodesign) '--no-codesign',
+        ],
         workingDirectory: appDir,
       );
     }

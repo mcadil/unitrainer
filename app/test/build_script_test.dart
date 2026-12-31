@@ -64,5 +64,22 @@ void main() {
     expect(android.exitCode, 0, reason: android.stderr.toString());
     expect(android.stdout.toString(), contains('cargo ndk'));
     expect(android.stdout.toString(), contains('flutter build apk --debug'));
+
+    final macos = await _runBuildScript(
+      ['build', '--target=macos', '--release', '--dry-run'],
+    );
+    expect(macos.exitCode, 0, reason: macos.stderr.toString());
+    expect(macos.stdout.toString(), contains('libunitrainer_ffi.dylib'));
+    expect(macos.stdout.toString(), contains('flutter build macos --release'));
+
+    final ios = await _runBuildScript(
+      ['build', '--target=ios', '--release', '--no-codesign', '--dry-run'],
+    );
+    expect(ios.exitCode, 0, reason: ios.stderr.toString());
+    expect(ios.stdout.toString(), contains('aarch64-apple-ios'));
+    expect(
+      ios.stdout.toString(),
+      contains('flutter build ios --release --no-codesign'),
+    );
   });
 }
