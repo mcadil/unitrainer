@@ -262,9 +262,15 @@ class _SyncScreenState extends State<SyncScreen> {
                       isValid: gpx.contains('<gpx') && gpx.contains('<power>'),
                       summary: l10n.gpxVerificationSummary(
                         gpx.length,
-                        '${gpx.contains('<gpx')}',
-                        '${gpx.contains('TrackPointExtension')}',
-                        '${gpx.contains('<power>')}',
+                        gpx.contains('<gpx')
+                            ? l10n.debugValYes
+                            : l10n.debugValNo,
+                        gpx.contains('TrackPointExtension')
+                            ? l10n.debugValYes
+                            : l10n.debugValNo,
+                        gpx.contains('<power>')
+                            ? l10n.debugValYes
+                            : l10n.debugValNo,
                       ),
                       preview: gpx.length > 360 ? '${gpx.substring(0, 360)}...' : gpx,
                     ),

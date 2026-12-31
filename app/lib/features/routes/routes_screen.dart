@@ -16,6 +16,7 @@ class RoutesScreen extends StatefulWidget {
     required this.riderMassKg,
     required this.smoothnessPreset,
     required this.onLoadGpxRoute,
+    required this.onReconditionPreset,
     required this.onAddPacer,
     required this.onClearPacers,
   });
@@ -25,6 +26,7 @@ class RoutesScreen extends StatefulWidget {
   final SmoothnessPreset smoothnessPreset;
   final void Function(String name, String gpxXml, SmoothnessPreset preset)
       onLoadGpxRoute;
+  final ValueChanged<SmoothnessPreset> onReconditionPreset;
   final void Function(String name, double powerWatts) onAddPacer;
   final VoidCallback onClearPacers;
 
@@ -139,6 +141,8 @@ class _RoutesScreenState extends State<RoutesScreen> {
                           setState(() => _selectedPreset = preset);
                           if (_lastGpxXml != null) {
                             _tryLoad(_lastRouteName, _lastGpxXml!, preset);
+                          } else {
+                            widget.onReconditionPreset(preset);
                           }
                         },
                       ),

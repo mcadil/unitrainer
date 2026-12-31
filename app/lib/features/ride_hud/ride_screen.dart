@@ -855,6 +855,7 @@ class _GearTile extends StatelessWidget {
               children: [
                 IconButton.outlined(
                   key: const Key('shift_down_btn'),
+                  tooltip: l10n.tooltipShiftDown,
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(
@@ -882,6 +883,7 @@ class _GearTile extends StatelessWidget {
                 ),
                 IconButton.outlined(
                   key: const Key('shift_up_btn'),
+                  tooltip: l10n.tooltipShiftUp,
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(

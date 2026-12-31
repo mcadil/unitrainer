@@ -22,7 +22,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get navRoutes => 'Trasy';
 
   @override
-  String get navSync => 'Synchronizace';
+  String get navSync => 'Export';
 
   @override
   String get appBarDebug => 'Ladění';
@@ -159,7 +159,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get metricCoreTemp => 'TEPLOTA JÁDRA';
 
   @override
-  String get metricCoreNoReading => 'Bez tepelného čidla';
+  String get metricCoreNoReading => 'Bez údaje o teplotě';
 
   @override
   String get metricSafetyOverrideActive => 'AKTIVNÍ BEZPEČNOSTNÍ PŘEPIS';
@@ -204,7 +204,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get elevationProfileTitle => 'Výškový profil';
 
   @override
-  String get chipRawOverlay => 'Surový překryv';
+  String get chipRawOverlay => 'Původní profil';
 
   @override
   String get controlsCardTitle => 'Simulátor trenažéru a vyhlazování';
@@ -343,7 +343,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get chartGradeComparison =>
-      'Sklon %: Surové zuby (červená) vs. Omezené zakřivení (zelená)';
+      'Sklon %: Surový pilovitý profil (červená) vs. Omezené zakřivení (zelená)';
 
   @override
   String detectedClimbsTitle(int count) {
@@ -352,7 +352,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get noClimbsDetected =>
-      'Nebylo rozpoznáno žádné souvislé stoupání >= 3,0 % na >= 300 m.';
+      'Nebylo rozpoznáno žádné souvislé stoupání >= 3.0 % na >= 300 m.';
 
   @override
   String get colStart => 'Start';
@@ -399,7 +399,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get providerOsmDesc =>
-      'Generuje cyklistické požadavky vracející otevřené GeoJSON trasy přímo do Fáze 1 vyhlazování trasy.';
+      'Generuje požadavky na cyklistické trasy vracející otevřené GeoJSON trasy přímo do Fáze 1 vyhlazování trasy.';
 
   @override
   String get providerGoogleTitle => 'Import odkazu Google Maps';
@@ -443,7 +443,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String syncStatusFitOk(int bytes, String note) {
-    return 'Exportováno FIT 2.0 ($bytes bajtů, CRC-16 platné)$note.';
+    return 'Exportováno FIT 2.0 ($bytes bajtů, CRC-16 platný)$note.';
   }
 
   @override
@@ -521,7 +521,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get connectorStravaNotes =>
-      'Podporuje OAuth2 autorizaci, obnovu tokenu přes hlavičku Authorization: Bearer spolu s tělem RFC 6749, multipart nahrávání .fit/.gpx se značkou trainer=1 a import GPX tras. Počítá s předplatným pro vývojáře od června 2026.';
+      'Podporuje OAuth2 autorizaci, obnovu tokenu přes hlavičku Authorization: Bearer spolu s tělem RFC 6749, multipart nahrávání .fit/.gpx se značkou trainer=1 a import GPX tras. Počítá s předplatným pro vývojáře od června 2026 a limitem 1 -> 10 sportovců.';
 
   @override
   String get connectorGarminStatus =>
@@ -529,7 +529,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get connectorGarminNotes =>
-      'Cílí na samoobslužné Personal API (říjen 2026) pro stahování .fit aktivit. Přímé nahrávání čeká na schválení Starter Tier; ihned exportuje platné soubory FIT 2.0 pro sdílení na 1 kliknutí.';
+      'Cílí na samoobslužné Personal API (říjen 2026, 24h token) pro stahování .fit aktivit. Přímé nahrávání čeká na schválení Starter Tier; ihned exportuje platné soubory FIT 2.0 pro sdílení na 1 kliknutí.';
 
   @override
   String get connectorIntervalsStatus =>
@@ -537,7 +537,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get connectorIntervalsNotes =>
-      'Přímé nahrávání .fit aktivit a synchronizace plánovaných tréninků jsou k dispozici ihned pomocí Basic API_KEY:<key> nebo OAuth Bearer tokenu.';
+      'Přímé nahrávání .fit aktivit a synchronizace plánovaných tréninků jsou k dispozici ihned pomocí Basic API_KEY:<klíč> nebo OAuth Bearer tokenu.';
 
   @override
   String get debugTitle => 'Ladicí informace';
@@ -582,7 +582,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get debugKvControl => 'Řízení';
 
   @override
-  String get debugKvInFlight => 'Běžící Op';
+  String get debugKvInFlight => 'Probíhající příkaz';
 
   @override
   String get debugKvWrites => 'Zápisy';
@@ -764,6 +764,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get settingsTrainerCardTitle => 'Připojení chytrého trenažéru';
 
   @override
+  String get settingsSimOnlyBadge => 'Simulace';
+
+  @override
   String get settingsTrainerBleNote =>
       'Univerzální konektor (FTMS, Tacx FE-C, starší Wahoo, virtuální výkon). Živé BLE skenování hardwaru přijde v M2; vyberte níže libovolný profil trenažéru pro okamžité otestování protokolu a úprav.';
 
@@ -799,6 +802,10 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get settingsSensorsCardTitle => 'Snímače a příslušenství';
+
+  @override
+  String get settingsSensorsBleNote =>
+      'V této alfa verzi jde jen o náhled UI — přepínače zatím neovládají skutečný BLE hardware ani simulovanou telemetrii. Živé BLE skenování a PowerMatch dorazí v M2.';
 
   @override
   String get sensorHrTitle => 'Snímač tepové frekvence';
@@ -839,7 +846,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get sensorPitchSubtitle =>
-      'Elite Rizer / Wahoo KICKR CLIMB / DIY most';
+      'Elite Rizer / Wahoo KICKR CLIMB / DIY adaptér';
 
   @override
   String get sensorFanTitle => 'Chytrý ventilátor';
@@ -848,8 +855,14 @@ class AppLocalizationsCs extends AppLocalizations {
   String get sensorFanSubtitle => 'Wahoo Headwind / Elite Aria / MQTT-ESPHome';
 
   @override
-  String get sensorStatusConnected => 'Připojeno (Sim)';
+  String get sensorStatusConnected => 'Simulováno (náhled UI)';
 
   @override
   String get sensorStatusDisconnected => 'Odpojeno';
+
+  @override
+  String get tooltipShiftDown => 'Podřadit';
+
+  @override
+  String get tooltipShiftUp => 'Přeřadit nahoru';
 }

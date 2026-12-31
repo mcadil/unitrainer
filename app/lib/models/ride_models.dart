@@ -692,9 +692,9 @@ class SessionSummaryModel {
 /// wheel circumference, and aerodynamic drag offset.
 enum BikeTypePreset {
   road(
-    defaultBikeMassKg: 8.0,
+    defaultBikeMassKg: 8.5,
     defaultCrr: 0.0040,
-    defaultWheelCircumferenceM: 2.105,
+    defaultWheelCircumferenceM: 2.096,
     cdaOffsetM2: 0.0,
   ),
   tt(
@@ -1014,6 +1014,18 @@ class ConnectorDebugInfoModel {
       gradeScaleBias: (json['grade_scale_bias'] as num).toDouble(),
       supportsNegativeGrade: json['supports_negative_grade'] as bool? ?? false,
     );
+  }
+
+  /// Compares configuration fields that drive Settings screen controls so
+  /// unrelated telemetry/write-counter updates do not clobber unsaved edits.
+  bool sameConfigAs(ConnectorDebugInfoModel? other) {
+    if (other == null) return false;
+    return matchedProfileId == other.matchedProfileId &&
+        activeProtocol == other.activeProtocol &&
+        minCommandPeriodMs == other.minCommandPeriodMs &&
+        (ergResponseLagSeconds - other.ergResponseLagSeconds).abs() < 1e-6 &&
+        (gradeScaleBias - other.gradeScaleBias).abs() < 1e-6 &&
+        supportsNegativeGrade == other.supportsNegativeGrade;
   }
 }
 

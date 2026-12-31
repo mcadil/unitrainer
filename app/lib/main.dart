@@ -47,6 +47,8 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
   late final UniTrainerEngine _engine;
   late final bool _ownsEngine;
 
+  final GlobalKey<ScaffoldMessengerState> _messengerKey =
+      GlobalKey<ScaffoldMessengerState>();
   Timer? _simTimer;
   int _selectedIndex = 0;
   Locale? _localeOverride;
@@ -57,6 +59,8 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
   SensorConnectionConfig _sensorConfig = const SensorConnectionConfig();
   List<WorkoutCatalogEntry> _workouts = const [];
   LoadedRouteInfo? _activeRoute;
+  String? _activeRouteName;
+  String? _activeRouteGpxXml;
   String? _activeWorkoutName;
   bool _isRampTestActive = false;
 
@@ -138,9 +142,24 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
     });
   }
 
+  void _showEngineError(EngineFfiException err) {
+    final ctx = _messengerKey.currentContext;
+    final l10n = ctx != null
+        ? Localizations.of<AppLocalizations>(ctx, AppLocalizations)
+        : null;
+    final msg = l10n != null
+        ? l10n.engineError(err.message)
+        : 'Engine error: ${err.message}';
+    _messengerKey.currentState?.showSnackBar(SnackBar(content: Text(msg)));
+  }
+
   void _selectSimulatedTrainerProfile(DeviceQuirkProfileModel profile) {
-    _engine.connectTrainer(DiscoveredTrainerInput.fromProfile(profile));
-    _refreshDebugSnapshotIfVisible(force: true);
+    try {
+      _engine.connectTrainer(DiscoveredTrainerInput.fromProfile(profile));
+      _refreshDebugSnapshotIfVisible(force: true);
+    } on EngineFfiException catch (err) {
+      _showEngineError(err);
+    }
   }
 
   void _stepSimulation(double dtSeconds) {
@@ -187,9 +206,7 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
           _isRunning = false;
           _isPaused = false;
         });
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          SnackBar(content: Text('Engine error: ${err.message}')),
-        );
+        _showEngineError(err);
       }
     }
   }
@@ -258,7 +275,13 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
   }
 
   void _markLap() {
-    _engine.markLap(label: 'Lap ${_lapCount + 1}');
+    final ctx = _messengerKey.currentContext;
+    final l10n = ctx != null
+        ? Localizations.of<AppLocalizations>(ctx, AppLocalizations)
+        : null;
+    final label =
+        l10n != null ? l10n.lapLabel(_lapCount + 1) : 'Lap ${_lapCount + 1}';
+    _engine.markLap(label: label);
     final status = _engine.getStatus();
     setState(() => _lapCount = status.lapCount);
     _refreshDebugSnapshotIfVisible();
@@ -273,10 +296,29 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
     _engine.setShaperPreset(preset);
     setState(() {
       _activeRoute = route;
+      _activeRouteName = route.name;
+      _activeRouteGpxXml = gpxXml;
       _smoothnessPreset = preset;
       _sessionName = route.name;
     });
     _refreshDebugSnapshotIfVisible();
+  }
+
+  void _onSmoothnessPresetChanged(
+    SmoothnessPreset preset, {
+    bool reconditionRoute = false,
+  }) {
+    try {
+      if (reconditionRoute && _activeRouteGpxXml != null) {
+        _loadGpxRoute(_activeRouteName ?? 'Route', _activeRouteGpxXml!, preset);
+        return;
+      }
+      _engine.setShaperPreset(preset);
+      setState(() => _smoothnessPreset = preset);
+      _refreshDebugSnapshotIfVisible();
+    } on EngineFfiException catch (err) {
+      _showEngineError(err);
+    }
   }
 
   void _quickLoadSampleRoute() {
@@ -317,14 +359,18 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
 
   void _updateRiderProfile(RiderProfileModel updated) {
     final ftpChanged = (updated.ftpWatts - _profile.ftpWatts).abs() > 0.01;
-    _engine.setRiderProfile(updated);
-    setState(() {
-      _profile = updated;
-      if (ftpChanged) {
-        _workouts = _engine.listWorkouts();
-      }
-    });
-    _refreshDebugSnapshotIfVisible();
+    try {
+      _engine.setRiderProfile(updated);
+      setState(() {
+        _profile = updated;
+        if (ftpChanged) {
+          _workouts = _engine.listWorkouts();
+        }
+      });
+      _refreshDebugSnapshotIfVisible();
+    } on EngineFfiException catch (err) {
+      _showEngineError(err);
+    }
   }
 
   void _onBikeTypeChanged(BikeTypePreset type) {
@@ -349,13 +395,21 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
   }
 
   void _applyTrainerOverrides(QuirkOverridesInput overrides) {
-    _engine.setTrainerOverrides(overrides);
-    _refreshDebugSnapshotIfVisible(force: true);
+    try {
+      _engine.setTrainerOverrides(overrides);
+      _refreshDebugSnapshotIfVisible(force: true);
+    } on EngineFfiException catch (err) {
+      _showEngineError(err);
+    }
   }
 
   void _resetTrainerOverrides() {
-    _engine.setTrainerOverrides(const QuirkOverridesInput());
-    _refreshDebugSnapshotIfVisible(force: true);
+    try {
+      _engine.setTrainerOverrides(const QuirkOverridesInput());
+      _refreshDebugSnapshotIfVisible(force: true);
+    } on EngineFfiException catch (err) {
+      _showEngineError(err);
+    }
   }
 
   void _applyFtpResult(double newFtpWatts) {
@@ -416,11 +470,7 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
           setState(() => _currentGear = _engine.shiftDown());
           _refreshDebugSnapshotIfVisible();
         },
-        onPresetChanged: (p) {
-          _engine.setShaperPreset(p);
-          setState(() => _smoothnessPreset = p);
-          _refreshDebugSnapshotIfVisible();
-        },
+        onPresetChanged: (p) => _onSmoothnessPresetChanged(p),
         onDifficultyChanged: (up, down) {
           _engine.setDifficulty(uphill: up, downhill: down);
           setState(() {
@@ -454,6 +504,8 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
         riderMassKg: _profile.riderMassKg,
         smoothnessPreset: _smoothnessPreset,
         onLoadGpxRoute: _loadGpxRoute,
+        onReconditionPreset: (p) =>
+            _onSmoothnessPresetChanged(p, reconditionRoute: true),
         onAddPacer: (name, watts) {
           _engine.addWattagePacer(name: name, powerWatts: watts);
           _refreshDebugSnapshotIfVisible();
@@ -488,6 +540,7 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
     ];
 
     return MaterialApp(
+      scaffoldMessengerKey: _messengerKey,
       onGenerateTitle: (context) => context.l10n.appTitle,
       debugShowCheckedModeBanner: false,
       theme: buildUniTrainerTheme(),

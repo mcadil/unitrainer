@@ -761,6 +761,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsTrainerCardTitle => 'Smart Trainer Connection';
 
   @override
+  String get settingsSimOnlyBadge => 'Simulation';
+
+  @override
   String get settingsTrainerBleNote =>
       'Universal connector (FTMS, Tacx FE-C, Wahoo legacy, virtual power). Live BLE hardware scanning arrives in M2; select any trainer profile below to test negotiation and custom quirks now.';
 
@@ -796,6 +799,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSensorsCardTitle => 'Sensors & Accessories';
+
+  @override
+  String get settingsSensorsBleNote =>
+      'UI preview only in this alpha — toggles do not control real BLE hardware or suppress simulated telemetry yet. Live BLE scanning and PowerMatch arrive in M2.';
 
   @override
   String get sensorHrTitle => 'Heart Rate Monitor';
@@ -845,8 +852,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sensorFanSubtitle => 'Wahoo Headwind / Elite Aria / MQTT-ESPHome';
 
   @override
-  String get sensorStatusConnected => 'Connected (Sim)';
+  String get sensorStatusConnected => 'Simulated (UI preview)';
 
   @override
   String get sensorStatusDisconnected => 'Disconnected';
+
+  @override
+  String get tooltipShiftDown => 'Shift down';
+
+  @override
+  String get tooltipShiftUp => 'Shift up';
 }

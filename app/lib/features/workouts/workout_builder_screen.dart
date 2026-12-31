@@ -342,7 +342,7 @@ class _BlockEditorCard extends StatelessWidget {
                     key: Key('toggle_units_$index'),
                     onPressed: () {
                       double convert(double v) => isWatts
-                          ? (v / safeFtp).clamp(0.3, 1.8)
+                          ? (v / safeFtp).clamp(0.3, 1.6)
                           : (v * safeFtp).clamp(50.0, 500.0);
                       onChanged(
                         block.copyWith(

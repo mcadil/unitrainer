@@ -1428,6 +1428,12 @@ abstract class AppLocalizations {
   /// **'Smart Trainer Connection'**
   String get settingsTrainerCardTitle;
 
+  /// No description provided for @settingsSimOnlyBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Simulation'**
+  String get settingsSimOnlyBadge;
+
   /// No description provided for @settingsTrainerBleNote.
   ///
   /// In en, this message translates to:
@@ -1499,6 +1505,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sensors & Accessories'**
   String get settingsSensorsCardTitle;
+
+  /// No description provided for @settingsSensorsBleNote.
+  ///
+  /// In en, this message translates to:
+  /// **'UI preview only in this alpha — toggles do not control real BLE hardware or suppress simulated telemetry yet. Live BLE scanning and PowerMatch arrive in M2.'**
+  String get settingsSensorsBleNote;
 
   /// No description provided for @sensorHrTitle.
   ///
@@ -1587,7 +1599,7 @@ abstract class AppLocalizations {
   /// No description provided for @sensorStatusConnected.
   ///
   /// In en, this message translates to:
-  /// **'Connected (Sim)'**
+  /// **'Simulated (UI preview)'**
   String get sensorStatusConnected;
 
   /// No description provided for @sensorStatusDisconnected.
@@ -1595,6 +1607,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Disconnected'**
   String get sensorStatusDisconnected;
+
+  /// No description provided for @tooltipShiftDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Shift down'**
+  String get tooltipShiftDown;
+
+  /// No description provided for @tooltipShiftUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Shift up'**
+  String get tooltipShiftUp;
 }
 
 class _AppLocalizationsDelegate

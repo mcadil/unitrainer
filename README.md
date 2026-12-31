@@ -82,12 +82,12 @@ flutter test
 ## Online Builds & Date-Based Releases (GitHub Actions)
 
 - **CI ([`.github/workflows/build.yml`](.github/workflows/build.yml))**: Runs `dart run tool/build.dart check` and builds release bundles on `windows-latest` and `ubuntu-latest` for pushes to `main` and pull requests.
-- **Releases ([`.github/workflows/release.yml`](.github/workflows/release.yml))**: Builds all **5 platforms** (Windows x64 zip, Linux x64 tarball, Android APK, macOS `.app` zip, unsigned iOS `.ipa`) plus `SHA256SUMS.txt` and publishes a GitHub Release separated by channel:
+- **Releases ([`.github/workflows/release.yml`](.github/workflows/release.yml))**: Builds all **5 platforms** (Windows x64 zip, Linux x64 tarball, Android APK, macOS `.app` zip, unsigned iOS `.ipa`) — or a targeted subset via the `workflow_dispatch` `platforms` input — plus `SHA256SUMS.txt` and publishes a GitHub Release separated by channel:
   - **Alpha (prerelease):** `vYYYYMMDD-alpha` (e.g. `v20261231-alpha`)
   - **Beta (prerelease):** `vYYYYMMDD-beta`
   - **Release (stable latest):** `vYYYYMMDD-release` (optional same-day rebuild suffix: `.2`, `.3`, …)
 
 ## Status & License
 
-- **Status**: Wave 1A (10-crate Rust workspace), Wave 1B (5-OS scaffolded Flutter app wired via `dart:ffi`), Wave 3 review hardening, Universal Trainer Connector (`wahoo_legacy`, `virtual_power`, `quirk_registry`, `trainer_driver`), GUI Debug Overlay (AppBar checkbox + simulated trainer switcher), and 5-platform GitHub Actions release CI complete.
+- **Status**: Wave 1A (10-crate Rust workspace), Wave 1B (5-OS scaffolded Flutter app wired via `dart:ffi`), Wave 3 review hardening, Universal Trainer Connector (`wahoo_legacy`, `virtual_power`, `quirk_registry`, `trainer_driver`), GUI Debug Overlay (AppBar checkbox + simulated trainer switcher), English & Czech (`en`/`cs`) localization, Settings tab (rider/bike mass, bike type, riding position, trainer quirks, sensor UI previews), and 5-platform GitHub Actions release CI complete.
 - **License**: Proprietary / internal development (license file to be finalized before public release).

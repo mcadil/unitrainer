@@ -90,7 +90,7 @@ Future<void> _pumpAppAcrossAllTabs(
   await tester.tap(find.byKey(const Key('export_gpx_btn')));
   await tester.pumpAndSettle();
   expect(find.text('GPX 1.1 Verification'), findsOneWidget);
-  expect(find.textContaining('<power>: true'), findsOneWidget);
+  expect(find.textContaining('<power>: yes'), findsOneWidget);
 
   // Navigate to Settings tab and verify all 3 cards render cleanly.
   await tester.tap(find.text('Settings'));
@@ -267,9 +267,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Virtuální wattový vodič'), findsOneWidget);
 
-    await tester.tap(find.text('Synchronizace'));
+    await tester.tap(find.text('Export'));
     await tester.pumpAndSettle();
     expect(find.text('Export a cloudová synchronizace'), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const Key('seed_samples_btn')));
+    await tester.tap(find.byKey(const Key('seed_samples_btn')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('export_gpx_btn')));
+    await tester.tap(find.byKey(const Key('export_gpx_btn')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('<power>: ano'), findsOneWidget);
+    expect(find.textContaining('true'), findsNothing);
 
     await tester.tap(find.text('Nastavení'));
     await tester.pumpAndSettle();
@@ -324,13 +333,35 @@ void main() {
     expect(find.textContaining('87.0 kg'), findsOneWidget);
     expect(find.text('0.0095'), findsOneWidget);
 
-    // Selecting Aero position on MTB updates CdA to 0.23 + 0.08 = 0.31 m².
+    // Returning to Road aligns back to 83.5 kg (matches RiderProfileModel default).
+    await tester.ensureVisible(find.byKey(const Key('bike_type_road')));
+    await tester.tap(find.byKey(const Key('bike_type_road')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('83.5 kg'), findsOneWidget);
+
+    // Select MTB again, then Aero position -> CdA = 0.23 + 0.08 = 0.31 m².
+    await tester.ensureVisible(find.byKey(const Key('bike_type_mtb')));
+    await tester.tap(find.byKey(const Key('bike_type_mtb')));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const Key('riding_pos_aero')));
     await tester.tap(find.byKey(const Key('riding_pos_aero')));
     await tester.pumpAndSettle();
     expect(find.textContaining('0.31 m²'), findsOneWidget);
 
-    // Connect a specific smart trainer profile (Tacx Vortex / FE-C) and verify Rust connector state.
+    // Dragging FTP slider updates the Rust engine FTP value.
+    await tester.ensureVisible(find.byKey(const Key('settings_ftp_slider')));
+    await tester.drag(
+      find.byKey(const Key('settings_ftp_slider')),
+      const Offset(80, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(engine.getStatus().ftpWatts, isNot(250.0));
+
+    // Unsaved trainer dropdown & negative-grade edit survive DebugOverlay refreshes.
+    final initialNegGrade = engine.getDebugInfo().connector.supportsNegativeGrade;
+    await tester.ensureVisible(find.byKey(const Key('settings_neg_grade_switch')));
+    await tester.tap(find.byKey(const Key('settings_neg_grade_switch')));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const Key('settings_trainer_dropdown')));
     await tester.tap(find.byKey(const Key('settings_trainer_dropdown')));
     await tester.pumpAndSettle();
@@ -338,6 +369,25 @@ void main() {
       find.textContaining('Tacx Vortex / Bushido / Genius (FE-C)').last,
     );
     await tester.pumpAndSettle();
+    // Toggle DebugOverlay open and closed to force a fresh connectorInfo reference,
+    // then trigger an unrelated profile update.
+    await tester.tap(find.byKey(const Key('debug_overlay_checkbox')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('debug_overlay_close')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('bike_type_gravel')));
+    await tester.tap(find.byKey(const Key('bike_type_gravel')));
+    await tester.pumpAndSettle();
+    final unsavedNegSwitch = tester.widget<SwitchListTile>(
+      find.byKey(const Key('settings_neg_grade_switch')),
+    );
+    expect(unsavedNegSwitch.value, !initialNegGrade);
+    final unsavedDropdown = tester.widget<DropdownButton<String>>(
+      find.byKey(const Key('settings_trainer_dropdown')),
+    );
+    expect(unsavedDropdown.value, 'tacx-legacy-fec');
+
+    // Connect selected Tacx Vortex profile and verify Rust connector state.
     await tester.ensureVisible(find.byKey(const Key('settings_connect_trainer_btn')));
     await tester.tap(find.byKey(const Key('settings_connect_trainer_btn')));
     await tester.pumpAndSettle();
@@ -347,7 +397,7 @@ void main() {
     expect(afterConnect.matchedProfileId, 'tacx-legacy-fec');
 
     // Apply and reset custom quirk overrides via Rust FFI.
-    final initialNegGrade = afterConnect.supportsNegativeGrade;
+    final connNegGrade = afterConnect.supportsNegativeGrade;
     await tester.ensureVisible(find.byKey(const Key('settings_neg_grade_switch')));
     await tester.tap(find.byKey(const Key('settings_neg_grade_switch')));
     await tester.pumpAndSettle();
@@ -356,7 +406,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       engine.getDebugInfo().connector.supportsNegativeGrade,
-      !initialNegGrade,
+      !connNegGrade,
     );
 
     await tester.ensureVisible(find.byKey(const Key('settings_reset_overrides_btn')));
@@ -364,15 +414,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       engine.getDebugInfo().connector.supportsNegativeGrade,
-      initialNegGrade,
+      connNegGrade,
     );
 
-    // Enabling External Power Meter reveals the PowerMatch switch.
+    // Enabling External PM reveals PowerMatch; disabling PM resets PowerMatch to false.
     expect(find.byKey(const Key('sensor_powermatch_switch')), findsNothing);
     await tester.ensureVisible(find.byKey(const Key('sensor_pm_switch')));
     await tester.tap(find.byKey(const Key('sensor_pm_switch')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('sensor_powermatch_switch')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('sensor_powermatch_switch')));
+    await tester.tap(find.byKey(const Key('sensor_powermatch_switch')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<SwitchListTile>(find.byKey(const Key('sensor_powermatch_switch'))).value,
+      isTrue,
+    );
+    await tester.ensureVisible(find.byKey(const Key('sensor_pm_switch')));
+    await tester.tap(find.byKey(const Key('sensor_pm_switch')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('sensor_powermatch_switch')), findsNothing);
+    await tester.tap(find.byKey(const Key('sensor_pm_switch')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<SwitchListTile>(find.byKey(const Key('sensor_powermatch_switch'))).value,
+      isFalse,
+    );
 
     expect(tester.takeException(), isNull);
   }
@@ -387,5 +454,39 @@ void main() {
     tester,
   ) async {
     await verifySettingsScreen(tester, viewportSize: const Size(390, 844));
+  });
+
+  testWidgets('RoutesScreen preset re-conditions route loaded from RideScreen', (
+    tester,
+  ) async {
+    final engine = UniTrainerEngine.open(libraryPath: _resolveLibraryPath());
+    addTearDown(engine.dispose);
+
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(
+      UniTrainerApp(engine: engine, locale: const Locale('en')),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Load Sample'));
+    await tester.tap(find.text('Load Sample'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Routes'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Natural Preset'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Crisp'));
+    await tester.tap(find.text('Crisp'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Crisp Preset'), findsOneWidget);
+
+    expect(tester.takeException(), isNull);
   });
 }

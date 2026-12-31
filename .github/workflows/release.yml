@@ -37,6 +37,11 @@ on:
         required: false
         default: ''
         type: string
+      platforms:
+        description: 'Target platforms: all, or comma-separated subset of windows,linux,android,macos,ios'
+        required: false
+        default: 'all'
+        type: string
 
 permissions:
   contents: read
@@ -52,6 +57,11 @@ jobs:
       prerelease: ${{ steps.meta.outputs.prerelease }}
       is_latest: ${{ steps.meta.outputs.is_latest }}
       release_title: ${{ steps.meta.outputs.release_title }}
+      build_windows: ${{ steps.meta.outputs.build_windows }}
+      build_linux: ${{ steps.meta.outputs.build_linux }}
+      build_android: ${{ steps.meta.outputs.build_android }}
+      build_macos: ${{ steps.meta.outputs.build_macos }}
+      build_ios: ${{ steps.meta.outputs.build_ios }}
     steps:
       - id: meta
         shell: bash
@@ -70,6 +80,7 @@ jobs:
             if [[ -n "${{ inputs.suffix }}" ]]; then
               tag_name="${tag_name}.${{ inputs.suffix }}"
             fi
+            raw_platforms="${{ inputs.platforms }}"
           else
             tag_name="${GITHUB_REF_NAME}"
             if [[ "$tag_name" =~ ^v[0-9]{8}-alpha(\.[0-9]+)?$ ]]; then
@@ -80,6 +91,48 @@ jobs:
               channel="release"
             else
               echo "Unsupported release tag format: $tag_name" >&2
+              exit 1
+            fi
+            raw_platforms="all"
+          fi
+
+          norm_platforms="$(echo "$raw_platforms" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
+          if [[ -z "$norm_platforms" ]]; then
+            echo "Invalid empty platforms list" >&2
+            exit 1
+          fi
+
+          build_windows="false"
+          build_linux="false"
+          build_android="false"
+          build_macos="false"
+          build_ios="false"
+
+          if [[ "$norm_platforms" == "all" ]]; then
+            build_windows="true"
+            build_linux="true"
+            build_android="true"
+            build_macos="true"
+            build_ios="true"
+          else
+            IFS=',' read -ra tokens <<< "$norm_platforms"
+            matched=0
+            for tok in "${tokens[@]}"; do
+              case "$tok" in
+                windows) build_windows="true"; matched=$((matched + 1)) ;;
+                linux)   build_linux="true";   matched=$((matched + 1)) ;;
+                android) build_android="true"; matched=$((matched + 1)) ;;
+                macos)   build_macos="true";   matched=$((matched + 1)) ;;
+                ios)     build_ios="true";     matched=$((matched + 1)) ;;
+                "") continue ;;
+                *)
+                  echo "Unknown platform '$tok' (expected windows,linux,android,macos,ios or all)" >&2
+                  exit 1
+                  ;;
+              esac
+            done
+            if [[ "$matched" -eq 0 ]]; then
+              echo "No valid platforms selected from '$raw_platforms'" >&2
               exit 1
             fi
           fi
@@ -97,10 +150,17 @@ jobs:
           echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
           echo "is_latest=$is_latest" >> "$GITHUB_OUTPUT"
           echo "release_title=UniTrainer ${tag_name}" >> "$GITHUB_OUTPUT"
-          echo "Prepared release: tag=$tag_name channel=$channel prerelease=$prerelease"
+          echo "build_windows=$build_windows" >> "$GITHUB_OUTPUT"
+          echo "build_linux=$build_linux" >> "$GITHUB_OUTPUT"
+          echo "build_android=$build_android" >> "$GITHUB_OUTPUT"
+          echo "build_macos=$build_macos" >> "$GITHUB_OUTPUT"
+          echo "build_ios=$build_ios" >> "$GITHUB_OUTPUT"
+          echo "Prepared release: tag=$tag_name channel=$channel prerelease=$prerelease platforms=$norm_platforms"
 
   build_windows:
     name: Build Windows (x64)
+    needs: [prepare]
+    if: needs.prepare.outputs.build_windows == 'true'
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -171,6 +231,8 @@ jobs:
 
   build_linux:
     name: Build Linux (x64)
+    needs: [prepare]
+    if: needs.prepare.outputs.build_linux == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -217,6 +279,8 @@ jobs:
 
   build_android:
     name: Build Android (APK)
+    needs: [prepare]
+    if: needs.prepare.outputs.build_android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -274,6 +338,8 @@ jobs:
 
   build_macos:
     name: Build macOS (app bundle)
+    needs: [prepare]
+    if: needs.prepare.outputs.build_macos == 'true'
     runs-on: macos-latest
     timeout-minutes: 35
     steps:
@@ -326,6 +392,8 @@ jobs:
 
   build_ios:
     name: Build iOS (unsigned IPA)
+    needs: [prepare]
+    if: needs.prepare.outputs.build_ios == 'true'
     runs-on: macos-latest
     timeout-minutes: 35
     steps:
@@ -370,6 +438,14 @@ jobs:
 
   publish_release:
     name: Publish GitHub Release
+    if: >-
+      always() &&
+      needs.prepare.result == 'success' &&
+      (needs.build_windows.result == 'success' || needs.build_windows.result == 'skipped') &&
+      (needs.build_linux.result == 'success' || needs.build_linux.result == 'skipped') &&
+      (needs.build_android.result == 'success' || needs.build_android.result == 'skipped') &&
+      (needs.build_macos.result == 'success' || needs.build_macos.result == 'skipped') &&
+      (needs.build_ios.result == 'success' || needs.build_ios.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs:
@@ -400,22 +476,28 @@ jobs:
         run: |
           cd release-assets
           ls -lh
-          sha256sum unitrainer-* > SHA256SUMS.txt
+          shopt -s nullglob
+          assets=(unitrainer-*)
+          if [[ "${#assets[@]}" -eq 0 ]]; then
+            echo "No release artifacts found to publish" >&2
+            exit 1
+          fi
+          sha256sum "${assets[@]}" > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-          cat > /tmp/release-notes.md <<EOF
-          **Channel:** \`${CHANNEL}\` | **Tag:** \`${TAG_NAME}\` | **Commit:** \`${TARGET_SHA:0:7}\`
-
-          Date-based releases use \`vYYYYMMDD-alpha\`, \`vYYYYMMDD-beta\`, and \`vYYYYMMDD-release\`.
-
-          ### Assets & Install Notes
-          - **Windows (x64):** \`unitrainer-windows-x64.zip\` — extract all files together (keep \`data/\` next to \`unitrainer_app.exe\`) and launch \`unitrainer_app.exe\`. See \`README-WINDOWS.txt\` inside.
-          - **Linux (x64):** \`unitrainer-linux-x64.tar.gz\` — extract with \`tar -xzf unitrainer-linux-x64.tar.gz\` and run \`./unitrainer_app\`.
-          - **Android:** \`unitrainer-android-release.apk\` — sideload directly onto an Android device (signed with debug key for alpha/testing; \`arm64-v8a\` + \`armeabi-v7a\`).
-          - **macOS:** \`unitrainer-macos.zip\` — ad-hoc signed bundle (not Apple-notarized). Run \`xattr -cr unitrainer_app.app\` once before opening.
-          - **iOS:** \`unitrainer-ios-unsigned.ipa\` — **unsigned** device build (no Apple Developer certificate in CI). Sideload via AltStore / Sideloadly / Xcode with your own signing identity.
-          - **Checksums:** \`SHA256SUMS.txt\`
-          EOF
+          {
+            echo "**Channel:** \`${CHANNEL}\` | **Tag:** \`${TAG_NAME}\` | **Commit:** \`${TARGET_SHA:0:7}\`"
+            echo
+            echo "Date-based releases use \`vYYYYMMDD-alpha\`, \`vYYYYMMDD-beta\`, and \`vYYYYMMDD-release\`."
+            echo
+            echo "### Assets & Install Notes"
+            [[ -f unitrainer-windows-x64.zip ]] && echo "- **Windows (x64):** \`unitrainer-windows-x64.zip\` — extract all files together (keep \`data/\` next to \`unitrainer_app.exe\`) and launch \`unitrainer_app.exe\`. See \`README-WINDOWS.txt\` inside."
+            [[ -f unitrainer-linux-x64.tar.gz ]] && echo "- **Linux (x64):** \`unitrainer-linux-x64.tar.gz\` — extract with \`tar -xzf unitrainer-linux-x64.tar.gz\` and run \`./unitrainer_app\`."
+            [[ -f unitrainer-android-release.apk ]] && echo "- **Android:** \`unitrainer-android-release.apk\` — sideload directly onto an Android device (signed with debug key for alpha/testing; \`arm64-v8a\` + \`armeabi-v7a\`)."
+            [[ -f unitrainer-macos.zip ]] && echo "- **macOS:** \`unitrainer-macos.zip\` — ad-hoc signed bundle (not Apple-notarized). Run \`xattr -cr unitrainer_app.app\` once before opening."
+            [[ -f unitrainer-ios-unsigned.ipa ]] && echo "- **iOS:** \`unitrainer-ios-unsigned.ipa\` — **unsigned** device build (no Apple Developer certificate in CI). Sideload via AltStore / Sideloadly / Xcode with your own signing identity."
+            echo "- **Checksums:** \`SHA256SUMS.txt\`"
+          } > /tmp/release-notes.md
 
           flags=()
           if [[ "$PRERELEASE" == "true" ]]; then

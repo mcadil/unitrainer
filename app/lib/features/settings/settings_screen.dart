@@ -54,6 +54,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late double _gradeScaleBias;
   late bool _supportsNegativeGrade;
   String? _selectedProfileId;
+  bool _overridesDirty = false;
+  bool _profilePickerDirty = false;
 
   @override
   void initState() {
@@ -64,23 +66,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void didUpdateWidget(covariant SettingsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.connectorInfo != widget.connectorInfo) {
-      _syncFromConnector();
+    final oldInfo = oldWidget.connectorInfo;
+    final newInfo = widget.connectorInfo;
+    if (oldInfo?.matchedProfileId != newInfo?.matchedProfileId ||
+        oldInfo?.activeProtocol != newInfo?.activeProtocol) {
+      _profilePickerDirty = false;
+      _overridesDirty = false;
+      _syncFromConnector(syncProfile: true, syncOverrides: true);
+    } else if (!(oldInfo?.sameConfigAs(newInfo) ?? newInfo == null)) {
+      _syncFromConnector(
+        syncProfile: !_profilePickerDirty,
+        syncOverrides: !_overridesDirty,
+      );
     }
   }
 
-  void _syncFromConnector() {
+  void _syncFromConnector({
+    bool syncProfile = true,
+    bool syncOverrides = true,
+  }) {
     final c = widget.connectorInfo;
-    _minPeriodMs = (c?.minCommandPeriodMs ?? 333).clamp(100, 2000);
-    _ergLagSeconds = (c?.ergResponseLagSeconds ?? 2.0).clamp(0.5, 6.0);
-    _gradeScaleBias = (c?.gradeScaleBias ?? 1.0).clamp(0.5, 1.5);
-    _supportsNegativeGrade = c?.supportsNegativeGrade ?? false;
-    final matchedId = c?.matchedProfileId;
-    if (matchedId != null &&
-        widget.quirkProfiles.any((p) => p.id == matchedId)) {
-      _selectedProfileId = matchedId;
-    } else if (_selectedProfileId == null && widget.quirkProfiles.isNotEmpty) {
-      _selectedProfileId = widget.quirkProfiles.first.id;
+    if (syncOverrides) {
+      _minPeriodMs = (c?.minCommandPeriodMs ?? 333).clamp(100, 2000);
+      _ergLagSeconds = (c?.ergResponseLagSeconds ?? 2.0).clamp(0.5, 6.0);
+      _gradeScaleBias = (c?.gradeScaleBias ?? 1.0).clamp(0.5, 1.5);
+      _supportsNegativeGrade = c?.supportsNegativeGrade ?? false;
+    }
+    if (syncProfile) {
+      final matchedId = c?.matchedProfileId;
+      if (matchedId != null &&
+          widget.quirkProfiles.any((p) => p.id == matchedId)) {
+        _selectedProfileId = matchedId;
+      } else if (_selectedProfileId == null && widget.quirkProfiles.isNotEmpty) {
+        _selectedProfileId = widget.quirkProfiles.first.id;
+      }
     }
   }
 
@@ -331,33 +350,58 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 6,
               children: [
-                const Icon(
-                  Icons.bluetooth_connected,
-                  color: AppColors.primary,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    l10n.settingsTrainerCardTitle,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.bluetooth_connected,
+                      color: AppColors.primary,
                     ),
-                  ),
-                ),
-                if (c != null)
-                  Chip(
-                    label: Text(
-                      c.activeProtocol,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primary,
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        l10n.settingsTrainerCardTitle,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                  ),
+                  ],
+                ),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    Chip(
+                      label: Text(
+                        l10n.settingsSimOnlyBadge,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                    if (c != null)
+                      Chip(
+                        label: Text(
+                          c.activeProtocol,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ],
             ),
             const SizedBox(height: 6),
@@ -413,7 +457,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               .toList(),
                           onChanged: (id) {
                             if (id == null) return;
-                            setState(() => _selectedProfileId = id);
+                            setState(() {
+                              _selectedProfileId = id;
+                              _profilePickerDirty = true;
+                            });
                           },
                         ),
                       ),
@@ -427,6 +474,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             final chosen = profiles.firstWhere(
                               (p) => p.id == validSelectedId,
                             );
+                            setState(() {
+                              _profilePickerDirty = false;
+                              _overridesDirty = false;
+                            });
                             widget.onConnectTrainerProfile(chosen);
                           },
                     icon: const Icon(Icons.link, size: 18),
@@ -472,8 +523,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               max: 2000,
               divisions: 38,
               value: _minPeriodMs.toDouble(),
-              onChanged: (v) =>
-                  setState(() => _minPeriodMs = (v / 50).round() * 50),
+              onChanged: (v) => setState(() {
+                _minPeriodMs = (v / 50).round() * 50;
+                _overridesDirty = true;
+              }),
             ),
             _SliderRow(
               sliderKey: const Key('settings_erg_lag_slider'),
@@ -483,8 +536,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               max: 6.0,
               divisions: 55,
               value: _ergLagSeconds,
-              onChanged: (v) =>
-                  setState(() => _ergLagSeconds = (v * 10).round() / 10.0),
+              onChanged: (v) => setState(() {
+                _ergLagSeconds = (v * 10).round() / 10.0;
+                _overridesDirty = true;
+              }),
             ),
             _SliderRow(
               sliderKey: const Key('settings_grade_bias_slider'),
@@ -492,10 +547,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               valueText: '${_gradeScaleBias.toStringAsFixed(2)}x',
               min: 0.5,
               max: 1.5,
-              divisions: 40,
+              divisions: 100,
               value: _gradeScaleBias,
-              onChanged: (v) =>
-                  setState(() => _gradeScaleBias = (v * 100).round() / 100.0),
+              onChanged: (v) => setState(() {
+                _gradeScaleBias = (v * 100).round() / 100.0;
+                _overridesDirty = true;
+              }),
             ),
             SwitchListTile(
               key: const Key('settings_neg_grade_switch'),
@@ -506,7 +563,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 style: const TextStyle(fontSize: 13),
               ),
               value: _supportsNegativeGrade,
-              onChanged: (v) => setState(() => _supportsNegativeGrade = v),
+              onChanged: (v) => setState(() {
+                _supportsNegativeGrade = v;
+                _overridesDirty = true;
+              }),
             ),
             const SizedBox(height: 6),
             Wrap(
@@ -515,20 +575,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 FilledButton.tonalIcon(
                   key: const Key('settings_apply_overrides_btn'),
-                  onPressed: () => widget.onApplyTrainerOverrides(
-                    QuirkOverridesInput(
-                      minCommandPeriodMs: _minPeriodMs,
-                      ergResponseLagSeconds: _ergLagSeconds,
-                      gradeScaleBias: _gradeScaleBias,
-                      supportsNegativeGrade: _supportsNegativeGrade,
-                    ),
-                  ),
+                  onPressed: () {
+                    setState(() => _overridesDirty = false);
+                    widget.onApplyTrainerOverrides(
+                      QuirkOverridesInput(
+                        minCommandPeriodMs: _minPeriodMs,
+                        ergResponseLagSeconds: _ergLagSeconds,
+                        gradeScaleBias: _gradeScaleBias,
+                        supportsNegativeGrade: _supportsNegativeGrade,
+                      ),
+                    );
+                  },
                   icon: const Icon(Icons.tune, size: 18),
                   label: Text(l10n.btnApplyOverrides),
                 ),
                 OutlinedButton(
                   key: const Key('settings_reset_overrides_btn'),
-                  onPressed: widget.onResetTrainerOverrides,
+                  onPressed: () {
+                    setState(() => _overridesDirty = false);
+                    widget.onResetTrainerOverrides();
+                  },
                   child: Text(l10n.btnResetOverrides),
                 ),
               ],
@@ -548,20 +614,47 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 6,
               children: [
-                const Icon(Icons.sensors, color: AppColors.cadence),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    l10n.settingsSensorsCardTitle,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.sensors, color: AppColors.cadence),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        l10n.settingsSensorsCardTitle,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                Chip(
+                  label: Text(
+                    l10n.settingsSimOnlyBadge,
                     style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary,
                     ),
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              l10n.settingsSensorsBleNote,
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
+              ),
             ),
             const SizedBox(height: 8),
             _SensorTile(
@@ -705,42 +798,60 @@ class _SliderRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        SizedBox(
-          width: 124,
-          child: Text(
-            label,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 12.5,
-              color: AppColors.textSecondary,
+    final slider = Slider(
+      key: sliderKey,
+      min: min,
+      max: max,
+      divisions: divisions,
+      value: value.clamp(min, max),
+      onChanged: onChanged,
+    );
+    final labelWidget = Text(
+      label,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(
+        fontSize: 12.5,
+        color: AppColors.textSecondary,
+      ),
+    );
+    final valueWidget = Text(
+      valueText,
+      textAlign: TextAlign.right,
+      style: const TextStyle(
+        fontSize: 12.5,
+        fontWeight: FontWeight.w700,
+        fontFeatures: [FontFeature.tabularFigures()],
+      ),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 460) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: labelWidget),
+                    const SizedBox(width: 8),
+                    valueWidget,
+                  ],
+                ),
+                slider,
+              ],
             ),
-          ),
-        ),
-        Expanded(
-          child: Slider(
-            key: sliderKey,
-            min: min,
-            max: max,
-            divisions: divisions,
-            value: value.clamp(min, max),
-            onChanged: onChanged,
-          ),
-        ),
-        SizedBox(
-          width: 72,
-          child: Text(
-            valueText,
-            textAlign: TextAlign.right,
-            style: const TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              fontFeatures: [FontFeature.tabularFigures()],
-            ),
-          ),
-        ),
-      ],
+          );
+        }
+        return Row(
+          children: [
+            SizedBox(width: 148, child: labelWidget),
+            Expanded(child: slider),
+            SizedBox(width: 72, child: valueWidget),
+          ],
+        );
+      },
     );
   }
 }
