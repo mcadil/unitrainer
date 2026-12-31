@@ -11,6 +11,7 @@ import 'features/ride_hud/ride_screen.dart';
 import 'features/routes/routes_screen.dart';
 import 'features/sync/sync_screen.dart';
 import 'features/workouts/workouts_screen.dart';
+import 'l10n/l10n.dart';
 import 'models/ride_models.dart';
 import 'theme/app_theme.dart';
 
@@ -25,6 +26,7 @@ class UniTrainerApp extends StatefulWidget {
     super.key,
     this.engine,
     this.libraryPath,
+    this.locale,
   });
 
   /// Optional pre-opened engine injected by tests.
@@ -32,6 +34,9 @@ class UniTrainerApp extends StatefulWidget {
 
   /// Optional override path for the native FFI shared library.
   final String? libraryPath;
+
+  /// Optional initial locale override (defaults to system locale, falling back to English).
+  final Locale? locale;
 
   @override
   State<UniTrainerApp> createState() => _UniTrainerAppState();
@@ -43,6 +48,7 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
 
   Timer? _simTimer;
   int _selectedIndex = 0;
+  Locale? _localeOverride;
 
   RiderProfileModel _profile = const RiderProfileModel();
   List<WorkoutCatalogEntry> _workouts = const [];
@@ -75,6 +81,7 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
   @override
   void initState() {
     super.initState();
+    _localeOverride = widget.locale;
     if (widget.engine != null) {
       _engine = widget.engine!;
       _ownsEngine = false;
@@ -334,17 +341,6 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
 
   @override
   Widget build(BuildContext context) {
-    const destinations = [
-      (icon: Icons.speed_outlined, selected: Icons.speed, label: 'Ride'),
-      (
-        icon: Icons.fitness_center_outlined,
-        selected: Icons.fitness_center,
-        label: 'Workouts',
-      ),
-      (icon: Icons.terrain_outlined, selected: Icons.terrain, label: 'Routes'),
-      (icon: Icons.sync_outlined, selected: Icons.sync, label: 'Sync'),
-    ];
-
     final pages = [
       RideScreen(
         sessionName: _sessionName,
@@ -436,12 +432,43 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
     ];
 
     return MaterialApp(
-      title: 'UniTrainer',
+      onGenerateTitle: (context) => context.l10n.appTitle,
       debugShowCheckedModeBanner: false,
       theme: buildUniTrainerTheme(),
+      locale: _localeOverride,
+      localizationsDelegates: unitrainerLocalizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: LayoutBuilder(
         builder: (context, constraints) {
+          final l10n = context.l10n;
+          final currentLangCode =
+              Localizations.localeOf(context).languageCode.toLowerCase();
           final isWide = constraints.maxWidth >= 760;
+          final showVersionInAppBar = constraints.maxWidth >= 480;
+
+          final destinations = [
+            (
+              icon: Icons.speed_outlined,
+              selected: Icons.speed,
+              label: l10n.navRide,
+            ),
+            (
+              icon: Icons.fitness_center_outlined,
+              selected: Icons.fitness_center,
+              label: l10n.navWorkouts,
+            ),
+            (
+              icon: Icons.terrain_outlined,
+              selected: Icons.terrain,
+              label: l10n.navRoutes,
+            ),
+            (
+              icon: Icons.sync_outlined,
+              selected: Icons.sync,
+              label: l10n.navSync,
+            ),
+          ];
+
           final content = isWide
               ? Row(
                   children: [
@@ -472,16 +499,57 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
                 children: [
                   const Icon(Icons.pedal_bike, color: AppColors.primary),
                   const SizedBox(width: 8),
-                  const Flexible(
+                  Flexible(
                     child: Text(
-                      'UniTrainer',
+                      l10n.appTitle,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontWeight: FontWeight.w800),
+                      style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                   ),
                 ],
               ),
               actions: [
+                PopupMenuButton<Locale>(
+                  key: const Key('language_selector_btn'),
+                  tooltip: l10n.languageTooltip,
+                  initialValue: Locale(currentLangCode == 'cs' ? 'cs' : 'en'),
+                  onSelected: (locale) =>
+                      setState(() => _localeOverride = locale),
+                  itemBuilder: (_) => [
+                    PopupMenuItem<Locale>(
+                      key: const Key('lang_option_en'),
+                      value: const Locale('en'),
+                      child: Text(l10n.languageEnglish),
+                    ),
+                    PopupMenuItem<Locale>(
+                      key: const Key('lang_option_cs'),
+                      value: const Locale('cs'),
+                      child: Text(l10n.languageCzech),
+                    ),
+                  ],
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.language,
+                          size: 16,
+                          color: AppColors.textSecondary,
+                        ),
+                        const SizedBox(width: 3),
+                        Text(
+                          currentLangCode == 'cs' ? 'CS' : 'EN',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 MergeSemantics(
                   child: InkWell(
                     onTap: () => _toggleDebugOverlay(!_showDebugOverlay),
@@ -500,9 +568,9 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
                             onChanged: (val) =>
                                 _toggleDebugOverlay(val ?? false),
                           ),
-                          const Text(
-                            'Debug',
-                            style: TextStyle(
+                          Text(
+                            l10n.appBarDebug,
+                            style: const TextStyle(
                               fontSize: 12,
                               color: AppColors.textSecondary,
                             ),
@@ -512,18 +580,21 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
                     ),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.only(left: 4, right: 12),
-                  child: Center(
-                    child: Text(
-                      'FFI v$_engineVersion',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: AppColors.textSecondary,
+                if (showVersionInAppBar)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4, right: 12),
+                    child: Center(
+                      child: Text(
+                        'FFI v$_engineVersion',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                     ),
-                  ),
-                ),
+                  )
+                else
+                  const SizedBox(width: 8),
               ],
             ),
             body: Stack(

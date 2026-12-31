@@ -1,0 +1,370 @@
+{
+  "@@locale": "en",
+  "appTitle": "UniTrainer",
+  "navRide": "Ride",
+  "navWorkouts": "Workouts",
+  "navRoutes": "Routes",
+  "navSync": "Sync",
+  "appBarDebug": "Debug",
+  "languageTooltip": "Language",
+  "languageEnglish": "English",
+  "languageCzech": "Čeština",
+  "engineError": "Engine error: {message}",
+  "@engineError": {
+    "placeholders": {
+      "message": { "type": "String" }
+    }
+  },
+  "lapLabel": "Lap {number}",
+  "@lapLabel": {
+    "placeholders": {
+      "number": { "type": "int" }
+    }
+  },
+  "presetSilk": "Silk",
+  "presetNatural": "Natural",
+  "presetCrisp": "Crisp",
+  "fanModeCooling": "Cooling",
+  "fanModeHeatAcclimation": "Heat Acclimation",
+  "blockTypeWarmupRamp": "Warmup Ramp",
+  "blockTypeSteady": "Steady",
+  "blockTypeCooldownRamp": "Cooldown Ramp",
+  "blockTypeFreeRideSlope": "Free Ride Slope",
+  "blockTypeRepeat": "Repeat (On/Off)",
+
+  "rideHeaderMetrics": "Elapsed {elapsed}  •  {distanceKm} km  •  FTP {ftpWatts} W  •  Laps {lapCount}",
+  "@rideHeaderMetrics": {
+    "placeholders": {
+      "elapsed": { "type": "String" },
+      "distanceKm": { "type": "String" },
+      "ftpWatts": { "type": "int" },
+      "lapCount": { "type": "int" }
+    }
+  },
+  "btnPause": "Pause",
+  "btnResume": "Resume",
+  "btnStart": "Start",
+  "btnLap": "Lap",
+  "btnReset": "Reset",
+  "protocolRampTest": "Ramp Test",
+  "protocolFtp20Min": "20-Min FTP Test",
+  "ftpResultBanner": "{protocol} Complete — Metric {metricWatts} W  •  New FTP Estimate: {ftpWatts} W",
+  "@ftpResultBanner": {
+    "placeholders": {
+      "protocol": { "type": "String" },
+      "metricWatts": { "type": "int" },
+      "ftpWatts": { "type": "int" }
+    }
+  },
+  "btnApplyFtp": "Apply {ftpWatts} W FTP",
+  "@btnApplyFtp": {
+    "placeholders": {
+      "ftpWatts": { "type": "int" }
+    }
+  },
+  "workoutReady": "Ready",
+  "activeWorkoutFallback": "Active Workout",
+  "pressStartToBegin": "Press Start or +1s to begin",
+  "btnRampFailure": "Ramp Failure",
+  "metricPower": "POWER",
+  "metricPowerSubtitle": "3s {power3sWatts} W  •  {pctFtp}% FTP",
+  "@metricPowerSubtitle": {
+    "placeholders": {
+      "power3sWatts": { "type": "int" },
+      "pctFtp": { "type": "int" }
+    }
+  },
+  "metricHeartRate": "HEART RATE",
+  "metricHeartRateSubtitle": "Coupled HR monitor",
+  "metricSpeed": "SPEED",
+  "metricSpeedSubtitle": "Road-load physics",
+  "metricCadence": "CADENCE",
+  "metricCadenceSubtitle": "Crank speed",
+  "metricCoreTemp": "CORE TEMP",
+  "metricCoreNoReading": "No thermal reading",
+  "metricSafetyOverrideActive": "SAFETY OVERRIDE ACTIVE",
+  "metricGrade": "GRADE",
+  "metricGradeRaw": "Raw {rawGrade}%",
+  "@metricGradeRaw": {
+    "placeholders": {
+      "rawGrade": { "type": "String" }
+    }
+  },
+  "metricVirtualGear": "VIRTUAL GEAR",
+  "metricVirtualGearSubtitle": "24-speed road table",
+  "metricFanPitch": "FAN / PITCH",
+  "metricFanPitchOverride": "100% OVERRIDE  •  Pitch {pitchPercent}%",
+  "@metricFanPitchOverride": {
+    "placeholders": {
+      "pitchPercent": { "type": "String" }
+    }
+  },
+  "metricFanPitchNormal": "Pitch {pitchPercent}%  •  {fanMode}",
+  "@metricFanPitchNormal": {
+    "placeholders": {
+      "pitchPercent": { "type": "String" },
+      "fanMode": { "type": "String" }
+    }
+  },
+  "metricPacerGap": "PACER GAP",
+  "routeProjectionTitle": "2D Route Projection",
+  "btnLoadSample": "Load Sample",
+  "elevationProfileTitle": "Elevation Profile",
+  "chipRawOverlay": "Raw overlay",
+  "controlsCardTitle": "Trainer Simulator & Smoothing Controls",
+  "labelPedalPower": "Pedal Power",
+  "labelUphillDiff": "Uphill Diff.",
+  "labelDownhillDiff": "Downhill Diff.",
+  "labelFeelPreset": "Feel Preset:",
+  "labelFan": "Fan:",
+
+  "workoutsHeaderTitle": "Power Tests & Structured Workouts",
+  "workoutsScaledToFtp": "Scaled to active FTP: {ftpWatts} W",
+  "@workoutsScaledToFtp": {
+    "placeholders": {
+      "ftpWatts": { "type": "int" }
+    }
+  },
+  "btnCustomBuilder": "Custom Builder",
+  "sectionFtpPowerTests": "FTP Power Tests",
+  "sectionBuiltInLibrary": "Built-In Structured Library",
+  "builderTitle": "Custom Interval Builder",
+  "builderDefaultName": "Custom Workout",
+  "builderDefaultDescription": "Built in UniTrainer Custom Interval Builder",
+  "builderAddBlockError": "Add at least one block to preview load.",
+  "btnStartRide": "Start Ride",
+  "labelWorkoutName": "Workout Name",
+  "chipDuration": "Duration: {duration}",
+  "@chipDuration": {
+    "placeholders": {
+      "duration": { "type": "String" }
+    }
+  },
+  "chipWork": "Work: {workKj} kJ",
+  "@chipWork": {
+    "placeholders": {
+      "workKj": { "type": "int" }
+    }
+  },
+  "btnSwitchToPercentFtp": "Switch to %FTP",
+  "btnSwitchToWatts": "Switch to Watts",
+  "tooltipRemoveBlock": "Remove block",
+  "labelDuration": "Duration",
+  "labelGrade": "Grade",
+  "labelTarget": "Target",
+  "labelStartOn": "Start/On",
+  "labelEndTarget": "End Target",
+  "labelRecovery": "Recovery",
+  "labelRepeats": "Repeats",
+
+  "routesHeaderTitle": "Routes & Stage 1 Elevation Denoising",
+  "btnLoadSampleGpx": "Load Sample Noisy Mountain GPX",
+  "labelPasteGpx": "Paste custom GPX XML (<trkpt> or <rtept>)",
+  "btnConditionPastedGpx": "Condition Pasted GPX",
+  "errorPasteGpxFirst": "Paste GPX XML first or load the sample route.",
+  "customGpxRouteName": "Custom GPX Route",
+  "routePresetHeading": "{routeName}  •  {presetLabel} Preset",
+  "@routePresetHeading": {
+    "placeholders": {
+      "routeName": { "type": "String" },
+      "presetLabel": { "type": "String" }
+    }
+  },
+  "routeStatsSummary": "{distanceKm} km  •  Ascent {ascentM} m  •  Descent {descentM} m  •  Peak Raw Grade {rawGrade}% -> Smoothed {smoothedGrade}%",
+  "@routeStatsSummary": {
+    "placeholders": {
+      "distanceKm": { "type": "String" },
+      "ascentM": { "type": "int" },
+      "descentM": { "type": "int" },
+      "rawGrade": { "type": "String" },
+      "smoothedGrade": { "type": "String" }
+    }
+  },
+  "chartElevationComparison": "Elevation: Raw (red) vs. Smoothed (colored)",
+  "chartGradeComparison": "Grade %: Raw Sawtooth (red) vs. Curvature-Clamped (green)",
+  "detectedClimbsTitle": "Detected Climbs ({count})",
+  "@detectedClimbsTitle": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "noClimbsDetected": "No sustained climbs >= 3.0% over >= 300 m detected.",
+  "colStart": "Start",
+  "colLength": "Length",
+  "colGain": "Gain",
+  "colAvgPercent": "Avg %",
+  "colMaxPercent": "Max %",
+  "pacerCardTitle": "Virtual Wattage Pacer",
+  "chipShowWkg": "Show W/kg",
+  "btnAddPacer": "Add Pacer",
+  "btnClearPacers": "Clear Pacers",
+  "providerMapyTitle": "Mapy.com REST API v1",
+  "providerMapyBadge": "Road & MTB + Elevation",
+  "providerMapyDesc": "Uses /v1/routing/route and /v1/elevation batched up to 256 points with X-Mapy-Api-Key header auth and share-URL waypoint extraction.",
+  "providerOsmTitle": "OpenStreetMap (BRouter / Valhalla)",
+  "providerOsmBadge": "Self-Hosted / Open",
+  "providerOsmDesc": "Generates cycling profile requests returning open GeoJSON tracks directly into Stage 1 route conditioning.",
+  "providerGoogleTitle": "Google Maps Link Import",
+  "providerGoogleBadge": "ToS-Compliant Re-Route",
+  "providerGoogleDesc": "Extracts waypoints solely from user-pasted Google Maps URLs or KML <coordinates>, then fetches compliant geometry and elevation from OSM or Mapy.com.",
+
+  "syncHeaderTitle": "Export & Cloud Sync",
+  "syncRecordedSamples": "Recorded Samples: {count}",
+  "@syncRecordedSamples": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "btnExportFit": "Export .FIT (FIT 2.0 + CORE)",
+  "btnExportGpx": "Export .GPX (GPX 1.1)",
+  "btnSimulate10s": "Simulate 10s Ride",
+  "syncStatusReset": "Session reset. Record new telemetry before exporting.",
+  "syncStatusNoSamples": "No samples recorded yet. Ride or seed demo ticks first.",
+  "syncStatusSummaryUnavailable": " (summary unavailable: {error})",
+  "@syncStatusSummaryUnavailable": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "syncStatusFitOk": "Exported FIT 2.0 ({bytes} bytes, CRC-16 valid){note}.",
+  "@syncStatusFitOk": {
+    "placeholders": {
+      "bytes": { "type": "int" },
+      "note": { "type": "String" }
+    }
+  },
+  "syncStatusFitFailed": "Exported FIT ({bytes} bytes) — CRC/header check failed!",
+  "@syncStatusFitFailed": {
+    "placeholders": {
+      "bytes": { "type": "int" }
+    }
+  },
+  "syncStatusNoGpx": "No GPS trackpoints available (load a GPX route and record ticks first).",
+  "syncStatusGpxOk": "Exported GPX 1.1 ({chars} chars).",
+  "@syncStatusGpxOk": {
+    "placeholders": {
+      "chars": { "type": "int" }
+    }
+  },
+  "chipDist": "Dist: {km} km",
+  "@chipDist": {
+    "placeholders": {
+      "km": { "type": "String" }
+    }
+  },
+  "chipAvgPwr": "Avg Pwr: {watts} W",
+  "@chipAvgPwr": {
+    "placeholders": {
+      "watts": { "type": "int" }
+    }
+  },
+  "chipAscent": "Ascent: {meters} m",
+  "@chipAscent": {
+    "placeholders": {
+      "meters": { "type": "int" }
+    }
+  },
+  "chipMaxCore": "Max Core: {tempC} °C",
+  "@chipMaxCore": {
+    "placeholders": {
+      "tempC": { "type": "String" }
+    }
+  },
+  "fitVerificationTitle": "FIT 2.0 Verification",
+  "gpxVerificationTitle": "GPX 1.1 Verification",
+  "fitVerificationSummary": "{bytes} bytes  •  Header size: {headerSize}  •  Signature: {signature}  •  Protocol: 0x{protocolHex}  •  CRC-16: {crcStatus}",
+  "@fitVerificationSummary": {
+    "placeholders": {
+      "bytes": { "type": "int" },
+      "headerSize": { "type": "int" },
+      "signature": { "type": "String" },
+      "protocolHex": { "type": "String" },
+      "crcStatus": { "type": "String" }
+    }
+  },
+  "gpxVerificationSummary": "{chars} chars  •  Root <gpx>: {hasRoot}  •  TrackPointExtension: {hasExtension}  •  <power>: {hasPower}",
+  "@gpxVerificationSummary": {
+    "placeholders": {
+      "chars": { "type": "int" },
+      "hasRoot": { "type": "String" },
+      "hasExtension": { "type": "String" },
+      "hasPower": { "type": "String" }
+    }
+  },
+  "statusValid": "VALID",
+  "statusInvalid": "INVALID",
+  "sectionCloudStrategy": "2026 Cloud Connector Strategy",
+  "connectorStravaStatus": "Ready (Header-Token Auth)",
+  "connectorStravaNotes": "Supports OAuth2 authorization, token refresh via Authorization: Bearer headers alongside RFC 6749 bodies, multipart .fit/.gpx uploads tagged trainer=1, and route GPX import. Accounts for June 2026 developer subscription and 1 -> 10 athlete tier.",
+  "connectorGarminStatus": "Read-Only Pull + 1-Click .FIT Share",
+  "connectorGarminNotes": "Targets October 2026 self-service Personal API key -> 24h token for read-only .fit pulls. Direct upload awaits Starter Tier partner approval; immediate UX exports valid FIT 2.0 files for 1-click share/upload.",
+  "connectorIntervalsStatus": "Open API Ready (Basic API_KEY / Bearer)",
+  "connectorIntervalsNotes": "Direct .fit activity uploads and planned workout calendar sync available immediately using Basic API_KEY:<key> or OAuth Bearer tokens.",
+
+  "debugTitle": "Debug Info",
+  "debugCloseTooltip": "Close debug overlay",
+  "debugSimulatedProfile": "Simulated Trainer Profile",
+  "debugSelectProfileHint": "Select trainer profile",
+  "debugSectionConnector": "Trainer Connector",
+  "debugSectionGrade": "Grade Pipeline",
+  "debugSectionTelemetry": "Telemetry & Actuators",
+  "debugSectionEvents": "Recent Events",
+  "debugNoEvents": "No events recorded yet.",
+  "debugKvDevice": "Device",
+  "debugKvProfileId": "Profile ID",
+  "debugKvBrand": "Brand",
+  "debugKvProtocol": "Protocol",
+  "debugKvControl": "Control",
+  "debugKvInFlight": "In-flight Op",
+  "debugKvWrites": "Writes",
+  "debugKvMinPeriod": "Min Period",
+  "debugKvErgLag": "ERG Lag",
+  "debugKvGradeBias": "Grade Bias",
+  "debugKvNegGrade": "Neg Grade",
+  "debugKvCapabilities": "Capabilities",
+  "debugKvLastCmd": "Last Cmd",
+  "debugKvLastError": "Last Error",
+  "debugKvRawGrade": "Raw Grade",
+  "debugKvLookahead": "Lookahead",
+  "debugKvShapedGrade": "Shaped Grade",
+  "debugKvSlewRate": "Slew Rate",
+  "debugKvDifficulty": "Difficulty",
+  "debugKvSession": "Session",
+  "debugKvClock": "Clock",
+  "debugKvSamplesLaps": "Samples / Laps",
+  "debugKvPower": "Power",
+  "debugKvSpeed": "Speed",
+  "debugKvDistance": "Distance",
+  "debugKvCadenceHr": "Cadence / HR",
+  "debugKvCoreTemp": "Core Temp",
+  "debugKvVirtualGear": "Virtual Gear",
+  "debugKvSmartFan": "Smart Fan",
+  "debugKvPitch": "Pitch",
+  "debugKvSegment": "Segment",
+  "debugValGranted": "granted",
+  "debugValNone": "none",
+  "debugValYes": "yes",
+  "debugValNo": "no",
+  "debugValPaused": "PAUSED",
+  "debugValLive": "LIVE",
+  "debugValWrites": "{sent} sent / {failed} failed",
+  "@debugValWrites": {
+    "placeholders": {
+      "sent": { "type": "int" },
+      "failed": { "type": "int" }
+    }
+  },
+  "debugValDifficulty": "up {up}% / dn {down}%",
+  "@debugValDifficulty": {
+    "placeholders": {
+      "up": { "type": "int" },
+      "down": { "type": "int" }
+    }
+  },
+  "debugValFanOverride": "{percent}% (SAFETY 100%)",
+  "@debugValFanOverride": {
+    "placeholders": {
+      "percent": { "type": "String" }
+    }
+  }
+}

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/sample_routes.dart';
+import '../../l10n/l10n.dart';
 import '../../models/ride_models.dart';
 import '../../theme/app_theme.dart';
 import '../ride_hud/route_elevation_painter.dart';
@@ -67,14 +68,14 @@ class _RoutesScreenState extends State<RoutesScreen> {
     _tryLoad(_lastRouteName, xml, _selectedPreset);
   }
 
-  void _loadCustomGpx() {
+  void _loadCustomGpx(AppLocalizations l10n) {
     final xml = _gpxController.text.trim();
     if (xml.isEmpty) {
-      setState(() => _errorText = 'Paste GPX XML first or load the sample route.');
+      setState(() => _errorText = l10n.errorPasteGpxFirst);
       return;
     }
     _lastGpxXml = xml;
-    _lastRouteName = 'Custom GPX Route';
+    _lastRouteName = l10n.customGpxRouteName;
     _tryLoad(_lastRouteName, xml, _selectedPreset);
   }
 
@@ -89,6 +90,7 @@ class _RoutesScreenState extends State<RoutesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final route = widget.activeRoute;
     final pacerWkg =
         widget.riderMassKg > 0 ? _pacerWatts / widget.riderMassKg : 0.0;
@@ -99,7 +101,7 @@ class _RoutesScreenState extends State<RoutesScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Routes & Stage 1 Elevation Denoising',
+            l10n.routesHeaderTitle,
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w800,
                 ),
@@ -120,11 +122,16 @@ class _RoutesScreenState extends State<RoutesScreen> {
                         key: const Key('load_sample_gpx_btn'),
                         onPressed: _loadSample,
                         icon: const Icon(Icons.terrain),
-                        label: const Text('Load Sample Noisy Mountain GPX'),
+                        label: Text(l10n.btnLoadSampleGpx),
                       ),
                       SegmentedButton<SmoothnessPreset>(
                         segments: SmoothnessPreset.values
-                            .map((p) => ButtonSegment(value: p, label: Text(p.label)))
+                            .map(
+                              (p) => ButtonSegment(
+                                value: p,
+                                label: Text(p.localizedLabel(l10n)),
+                              ),
+                            )
                             .toList(),
                         selected: {_selectedPreset},
                         onSelectionChanged: (sel) {
@@ -141,9 +148,9 @@ class _RoutesScreenState extends State<RoutesScreen> {
                   TextField(
                     controller: _gpxController,
                     maxLines: 3,
-                    decoration: const InputDecoration(
-                      labelText: 'Paste custom GPX XML (<trkpt> or <rtept>)',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: l10n.labelPasteGpx,
+                      border: const OutlineInputBorder(),
                       isDense: true,
                     ),
                   ),
@@ -153,9 +160,9 @@ class _RoutesScreenState extends State<RoutesScreen> {
                     runSpacing: 8,
                     children: [
                       OutlinedButton.icon(
-                        onPressed: _loadCustomGpx,
+                        onPressed: () => _loadCustomGpx(l10n),
                         icon: const Icon(Icons.upload_file),
-                        label: const Text('Condition Pasted GPX'),
+                        label: Text(l10n.btnConditionPastedGpx),
                       ),
                     ],
                   ),
@@ -172,20 +179,23 @@ class _RoutesScreenState extends State<RoutesScreen> {
           ),
           const SizedBox(height: 12),
           if (route != null) ...[
-            _buildConditionedComparisonCard(route),
+            _buildConditionedComparisonCard(l10n, route),
             const SizedBox(height: 12),
-            _buildClimbsCard(route),
+            _buildClimbsCard(l10n, route),
             const SizedBox(height: 12),
           ],
-          _buildPacerCard(pacerWkg),
+          _buildPacerCard(l10n, pacerWkg),
           const SizedBox(height: 12),
-          _buildProviderCards(),
+          _buildProviderCards(l10n),
         ],
       ),
     );
   }
 
-  Widget _buildConditionedComparisonCard(LoadedRouteInfo route) {
+  Widget _buildConditionedComparisonCard(
+    AppLocalizations l10n,
+    LoadedRouteInfo route,
+  ) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -193,25 +203,33 @@ class _RoutesScreenState extends State<RoutesScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              '${route.name}  •  ${route.preset.label} Preset',
+              l10n.routePresetHeading(
+                route.name,
+                route.preset.localizedLabel(l10n),
+              ),
               style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
             ),
             const SizedBox(height: 4),
             Text(
-              '${(route.totalDistanceMeters / 1000).toStringAsFixed(2)} km  •  '
-              'Ascent ${route.totalAscentMeters.round()} m  •  '
-              'Descent ${route.totalDescentMeters.round()} m  •  '
-              'Peak Raw Grade ${route.maxRawGradePercent.toStringAsFixed(1)}% -> '
-              'Smoothed ${route.maxSmoothedGradePercent.toStringAsFixed(1)}%',
+              l10n.routeStatsSummary(
+                (route.totalDistanceMeters / 1000).toStringAsFixed(2),
+                route.totalAscentMeters.round(),
+                route.totalDescentMeters.round(),
+                route.maxRawGradePercent.toStringAsFixed(1),
+                route.maxSmoothedGradePercent.toStringAsFixed(1),
+              ),
               style: const TextStyle(
                 color: AppColors.textSecondary,
                 fontSize: 12,
               ),
             ),
             const SizedBox(height: 10),
-            const Text(
-              'Elevation: Raw (red) vs. Smoothed (colored)',
-              style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+            Text(
+              l10n.chartElevationComparison,
+              style: const TextStyle(
+                fontSize: 11,
+                color: AppColors.textSecondary,
+              ),
             ),
             const SizedBox(height: 4),
             SizedBox(
@@ -232,9 +250,12 @@ class _RoutesScreenState extends State<RoutesScreen> {
               ),
             ),
             const SizedBox(height: 10),
-            const Text(
-              'Grade %: Raw Sawtooth (red) vs. Curvature-Clamped (green)',
-              style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+            Text(
+              l10n.chartGradeComparison,
+              style: const TextStyle(
+                fontSize: 11,
+                color: AppColors.textSecondary,
+              ),
             ),
             const SizedBox(height: 4),
             SizedBox(
@@ -256,7 +277,7 @@ class _RoutesScreenState extends State<RoutesScreen> {
     );
   }
 
-  Widget _buildClimbsCard(LoadedRouteInfo route) {
+  Widget _buildClimbsCard(AppLocalizations l10n, LoadedRouteInfo route) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -264,14 +285,14 @@ class _RoutesScreenState extends State<RoutesScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Detected Climbs (${route.climbs.length})',
+              l10n.detectedClimbsTitle(route.climbs.length),
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
             if (route.climbs.isEmpty)
-              const Text(
-                'No sustained climbs >= 3.0% over >= 300 m detected.',
-                style: TextStyle(color: AppColors.textSecondary),
+              Text(
+                l10n.noClimbsDetected,
+                style: const TextStyle(color: AppColors.textSecondary),
               )
             else
               SingleChildScrollView(
@@ -281,13 +302,13 @@ class _RoutesScreenState extends State<RoutesScreen> {
                   headingRowHeight: 36,
                   dataRowMinHeight: 34,
                   dataRowMaxHeight: 40,
-                  columns: const [
-                    DataColumn(label: Text('#')),
-                    DataColumn(label: Text('Start')),
-                    DataColumn(label: Text('Length')),
-                    DataColumn(label: Text('Gain')),
-                    DataColumn(label: Text('Avg %')),
-                    DataColumn(label: Text('Max %')),
+                  columns: [
+                    const DataColumn(label: Text('#')),
+                    DataColumn(label: Text(l10n.colStart)),
+                    DataColumn(label: Text(l10n.colLength)),
+                    DataColumn(label: Text(l10n.colGain)),
+                    DataColumn(label: Text(l10n.colAvgPercent)),
+                    DataColumn(label: Text(l10n.colMaxPercent)),
                   ],
                   rows: route.climbs
                       .map(
@@ -317,16 +338,16 @@ class _RoutesScreenState extends State<RoutesScreen> {
     );
   }
 
-  Widget _buildPacerCard(double pacerWkg) {
+  Widget _buildPacerCard(AppLocalizations l10n, double pacerWkg) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Virtual Wattage Pacer',
-              style: TextStyle(fontWeight: FontWeight.w700),
+            Text(
+              l10n.pacerCardTitle,
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
             Row(
@@ -358,7 +379,7 @@ class _RoutesScreenState extends State<RoutesScreen> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 FilterChip(
-                  label: const Text('Show W/kg'),
+                  label: Text(l10n.chipShowWkg),
                   selected: _useWkg,
                   onSelected: (v) => setState(() => _useWkg = v),
                 ),
@@ -370,11 +391,11 @@ class _RoutesScreenState extends State<RoutesScreen> {
                     widget.onAddPacer(label, _pacerWatts);
                   },
                   icon: const Icon(Icons.directions_bike, size: 18),
-                  label: const Text('Add Pacer'),
+                  label: Text(l10n.btnAddPacer),
                 ),
                 TextButton(
                   onPressed: widget.onClearPacers,
-                  child: const Text('Clear Pacers'),
+                  child: Text(l10n.btnClearPacers),
                 ),
               ],
             ),
@@ -384,34 +405,27 @@ class _RoutesScreenState extends State<RoutesScreen> {
     );
   }
 
-  Widget _buildProviderCards() {
+  Widget _buildProviderCards(AppLocalizations l10n) {
     return Wrap(
       spacing: 12,
       runSpacing: 12,
-      children: const [
+      children: [
         _ProviderCard(
-          title: 'Mapy.com REST API v1',
-          badge: 'Road & MTB + Elevation',
-          description:
-              'Uses /v1/routing/route and /v1/elevation batched up to 256 points '
-              'with X-Mapy-Api-Key header auth and share-URL waypoint extraction.',
+          title: l10n.providerMapyTitle,
+          badge: l10n.providerMapyBadge,
+          description: l10n.providerMapyDesc,
           icon: Icons.map_outlined,
         ),
         _ProviderCard(
-          title: 'OpenStreetMap (BRouter / Valhalla)',
-          badge: 'Self-Hosted / Open',
-          description:
-              'Generates cycling profile requests returning open GeoJSON tracks '
-              'directly into Stage 1 route conditioning.',
+          title: l10n.providerOsmTitle,
+          badge: l10n.providerOsmBadge,
+          description: l10n.providerOsmDesc,
           icon: Icons.public,
         ),
         _ProviderCard(
-          title: 'Google Maps Link Import',
-          badge: 'ToS-Compliant Re-Route',
-          description:
-              'Extracts waypoints solely from user-pasted Google Maps URLs or '
-              'KML <coordinates>, then fetches compliant geometry and elevation '
-              'from OSM or Mapy.com.',
+          title: l10n.providerGoogleTitle,
+          badge: l10n.providerGoogleBadge,
+          description: l10n.providerGoogleDesc,
           icon: Icons.link,
         ),
       ],

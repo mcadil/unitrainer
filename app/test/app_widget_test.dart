@@ -1,5 +1,6 @@
 import 'package:unitrainer_app/bridge/engine_ffi.dart';
 import 'package:unitrainer_app/features/workouts/workout_builder_screen.dart';
+import 'package:unitrainer_app/l10n/l10n.dart';
 import 'package:unitrainer_app/main.dart';
 import 'package:unitrainer_app/models/ride_models.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -131,6 +132,8 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: unitrainerLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: WorkoutBuilderScreen(
             ftpWatts: 300.0,
             estimateWorkout: engine.estimateWorkout,
@@ -206,5 +209,73 @@ void main() {
     tester,
   ) async {
     await verifyDebugOverlay(tester, viewportSize: const Size(390, 844));
+  });
+
+  Future<void> verifyCzechAndLiveSwitch(
+    WidgetTester tester, {
+    required Size viewportSize,
+  }) async {
+    final engine = UniTrainerEngine.open(libraryPath: _resolveLibraryPath());
+    addTearDown(engine.dispose);
+
+    tester.view.physicalSize = viewportSize;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(
+      UniTrainerApp(engine: engine, locale: const Locale('en')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('POWER'), findsOneWidget);
+    expect(find.text('EN'), findsOneWidget);
+
+    // Switch live to Czech via the AppBar language menu.
+    await tester.tap(find.byKey(const Key('language_selector_btn')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('lang_option_cs')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('CS'), findsOneWidget);
+    expect(find.text('VÝKON'), findsOneWidget);
+    expect(find.text('Ladění'), findsOneWidget);
+
+    // Verify Debug Overlay in Czech.
+    await tester.tap(find.byKey(const Key('debug_overlay_checkbox')));
+    await tester.pumpAndSettle();
+    expect(find.text('Ladicí informace'), findsOneWidget);
+    expect(find.text('Konektor trenažéru'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('debug_overlay_close')));
+    await tester.pumpAndSettle();
+
+    // Navigate all Czech tabs to ensure no overflow on longer Czech strings.
+    await tester.tap(find.text('Tréninky'));
+    await tester.pumpAndSettle();
+    expect(find.text('FTP výkonnostní testy'), findsOneWidget);
+
+    await tester.tap(find.text('Trasy'));
+    await tester.pumpAndSettle();
+    expect(find.text('Virtuální wattový vodič'), findsOneWidget);
+
+    await tester.tap(find.text('Synchronizace'));
+    await tester.pumpAndSettle();
+    expect(find.text('Export a cloudová synchronizace'), findsOneWidget);
+
+    expect(tester.takeException(), isNull);
+  }
+
+  testWidgets('Czech i18n and live EN/CS switch work cleanly on desktop (1280x800)', (
+    tester,
+  ) async {
+    await verifyCzechAndLiveSwitch(tester, viewportSize: const Size(1280, 800));
+  });
+
+  testWidgets('Czech i18n and live EN/CS switch work cleanly on mobile (390x844)', (
+    tester,
+  ) async {
+    await verifyCzechAndLiveSwitch(tester, viewportSize: const Size(390, 844));
   });
 }

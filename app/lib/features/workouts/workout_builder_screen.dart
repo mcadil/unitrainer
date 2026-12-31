@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/l10n.dart';
 import '../../models/ride_models.dart';
 import '../../theme/app_theme.dart';
 import '../ride_hud/route_elevation_painter.dart';
@@ -55,6 +56,7 @@ class _WorkoutBuilderScreenState extends State<WorkoutBuilderScreen> {
 
   WorkoutEstimate? _estimate;
   String? _errorText;
+  bool _emptyBlocksError = false;
 
   @override
   void initState() {
@@ -68,12 +70,13 @@ class _WorkoutBuilderScreenState extends State<WorkoutBuilderScreen> {
     super.dispose();
   }
 
-  CustomWorkoutDefinition _buildDefinition() {
+  CustomWorkoutDefinition _buildDefinition({AppLocalizations? l10n}) {
     return CustomWorkoutDefinition(
       name: _nameController.text.trim().isEmpty
-          ? 'Custom Workout'
+          ? (l10n?.builderDefaultName ?? 'Custom Workout')
           : _nameController.text.trim(),
-      description: 'Built in UniTrainer Custom Interval Builder',
+      description: l10n?.builderDefaultDescription ??
+          'Built in UniTrainer Custom Interval Builder',
       blocks: List.unmodifiable(_blocks),
     );
   }
@@ -82,7 +85,8 @@ class _WorkoutBuilderScreenState extends State<WorkoutBuilderScreen> {
     if (_blocks.isEmpty) {
       setState(() {
         _estimate = null;
-        _errorText = 'Add at least one block to preview load.';
+        _errorText = null;
+        _emptyBlocksError = true;
       });
       return;
     }
@@ -91,11 +95,13 @@ class _WorkoutBuilderScreenState extends State<WorkoutBuilderScreen> {
       setState(() {
         _estimate = est;
         _errorText = null;
+        _emptyBlocksError = false;
       });
     } catch (err) {
       setState(() {
         _estimate = null;
         _errorText = err.toString();
+        _emptyBlocksError = false;
       });
     }
   }
@@ -160,23 +166,28 @@ class _WorkoutBuilderScreenState extends State<WorkoutBuilderScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final est = _estimate;
+    final displayError =
+        _emptyBlocksError ? l10n.builderAddBlockError : _errorText;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Custom Interval Builder'),
+        title: Text(l10n.builderTitle),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: FilledButton.icon(
               key: const Key('builder_start_btn'),
-              onPressed: _blocks.isEmpty || _errorText != null
+              onPressed: _blocks.isEmpty || displayError != null
                   ? null
                   : () {
-                      widget.onStartCustomWorkout(_buildDefinition());
+                      widget.onStartCustomWorkout(
+                        _buildDefinition(l10n: l10n),
+                      );
                       Navigator.of(context).pop();
                     },
               icon: const Icon(Icons.play_arrow),
-              label: const Text('Start Ride'),
+              label: Text(l10n.btnStartRide),
             ),
           ),
         ],
@@ -194,9 +205,9 @@ class _WorkoutBuilderScreenState extends State<WorkoutBuilderScreen> {
                   children: [
                     TextField(
                       controller: _nameController,
-                      decoration: const InputDecoration(
-                        labelText: 'Workout Name',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: l10n.labelWorkoutName,
+                        border: const OutlineInputBorder(),
                         isDense: true,
                       ),
                     ),
@@ -218,9 +229,9 @@ class _WorkoutBuilderScreenState extends State<WorkoutBuilderScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    if (_errorText != null)
+                    if (displayError != null)
                       Text(
-                        _errorText!,
+                        displayError,
                         style: const TextStyle(color: AppColors.heartRate),
                       )
                     else if (est != null)
@@ -230,7 +241,9 @@ class _WorkoutBuilderScreenState extends State<WorkoutBuilderScreen> {
                         children: [
                           Chip(
                             label: Text(
-                              'Duration: ${formatDurationMmSs(est.totalDurationSeconds)}',
+                              l10n.chipDuration(
+                                formatDurationMmSs(est.totalDurationSeconds),
+                              ),
                             ),
                           ),
                           Chip(
@@ -240,7 +253,9 @@ class _WorkoutBuilderScreenState extends State<WorkoutBuilderScreen> {
                             label: Text('IF: ${est.estimatedIf.toStringAsFixed(2)}'),
                           ),
                           Chip(
-                            label: Text('Work: ${est.estimatedWorkKj.round()} kJ'),
+                            label: Text(
+                              l10n.chipWork(est.estimatedWorkKj.round()),
+                            ),
                           ),
                         ],
                       ),
@@ -257,7 +272,7 @@ class _WorkoutBuilderScreenState extends State<WorkoutBuilderScreen> {
                     (type) => ActionChip(
                       key: Key('add_block_${type.name}'),
                       avatar: const Icon(Icons.add, size: 16),
-                      label: Text(type.label),
+                      label: Text(type.localizedLabel(l10n)),
                       onPressed: () => _addBlock(type),
                     ),
                   )
@@ -298,6 +313,7 @@ class _BlockEditorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final safeFtp = ftpWatts > 0 ? ftpWatts : 250.0;
     final isWatts = block.useAbsoluteWatts;
     final powerLabel = isWatts
@@ -317,7 +333,7 @@ class _BlockEditorCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    '#${index + 1}  ${block.type.label}',
+                    '#${index + 1}  ${block.type.localizedLabel(l10n)}',
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -337,20 +353,27 @@ class _BlockEditorCard extends StatelessWidget {
                         ),
                       );
                     },
-                    child: Text(isWatts ? 'Switch to %FTP' : 'Switch to Watts'),
+                    child: Text(
+                      isWatts
+                          ? l10n.btnSwitchToPercentFtp
+                          : l10n.btnSwitchToWatts,
+                    ),
                   ),
                 IconButton(
                   onPressed: onDelete,
                   icon: const Icon(Icons.delete_outline),
-                  tooltip: 'Remove block',
+                  tooltip: l10n.tooltipRemoveBlock,
                 ),
               ],
             ),
             Row(
               children: [
-                const SizedBox(
+                SizedBox(
                   width: 82,
-                  child: Text('Duration', style: TextStyle(fontSize: 12)),
+                  child: Text(
+                    l10n.labelDuration,
+                    style: const TextStyle(fontSize: 12),
+                  ),
                 ),
                 Expanded(
                   child: Slider(
@@ -374,9 +397,12 @@ class _BlockEditorCard extends StatelessWidget {
             if (block.type == CustomBlockType.freeRideSlope)
               Row(
                 children: [
-                  const SizedBox(
+                  SizedBox(
                     width: 82,
-                    child: Text('Grade', style: TextStyle(fontSize: 12)),
+                    child: Text(
+                      l10n.labelGrade,
+                      style: const TextStyle(fontSize: 12),
+                    ),
                   ),
                   Expanded(
                     child: Slider(
@@ -403,7 +429,9 @@ class _BlockEditorCard extends StatelessWidget {
                   SizedBox(
                     width: 82,
                     child: Text(
-                      block.type == CustomBlockType.steady ? 'Target' : 'Start/On',
+                      block.type == CustomBlockType.steady
+                          ? l10n.labelTarget
+                          : l10n.labelStartOn,
                       style: const TextStyle(fontSize: 12),
                     ),
                   ),
@@ -427,9 +455,12 @@ class _BlockEditorCard extends StatelessWidget {
                 block.type == CustomBlockType.cooldownRamp)
               Row(
                 children: [
-                  const SizedBox(
+                  SizedBox(
                     width: 82,
-                    child: Text('End Target', style: TextStyle(fontSize: 12)),
+                    child: Text(
+                      l10n.labelEndTarget,
+                      style: const TextStyle(fontSize: 12),
+                    ),
                   ),
                   Expanded(
                     child: Slider(
@@ -455,9 +486,12 @@ class _BlockEditorCard extends StatelessWidget {
             if (block.type == CustomBlockType.repeat) ...[
               Row(
                 children: [
-                  const SizedBox(
+                  SizedBox(
                     width: 82,
-                    child: Text('Recovery', style: TextStyle(fontSize: 12)),
+                    child: Text(
+                      l10n.labelRecovery,
+                      style: const TextStyle(fontSize: 12),
+                    ),
                   ),
                   Expanded(
                     child: Slider(
@@ -477,9 +511,12 @@ class _BlockEditorCard extends StatelessWidget {
               ),
               Row(
                 children: [
-                  const SizedBox(
+                  SizedBox(
                     width: 82,
-                    child: Text('Repeats', style: TextStyle(fontSize: 12)),
+                    child: Text(
+                      l10n.labelRepeats,
+                      style: const TextStyle(fontSize: 12),
+                    ),
                   ),
                   Expanded(
                     child: Slider(

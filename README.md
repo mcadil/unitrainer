@@ -10,7 +10,7 @@ UniTrainer follows a hexagonal architecture:
 
 - **Core Rust Workspace (`rust/`)**: Pure domain logic, route conditioning, physics, jerk-limited S-curve gradient shaping, workout/FTP test player, BLE/FTMS protocol codecs, FIT 2.0/GPX 1.1 exporters, cloud connector clients, virtual hardware harness, session runtime, and a panic-safe C-ABI boundary (`app-ffi`).
 - **Platform Adapters (traits)**: `GattTransport` (plugged into `universal_ble` on Flutter or `VirtualTrainer` in tests) and `HttpClient` (plugged into platform HTTP or mock clients in tests).
-- **Flutter Shell (`app/`)**: Connects to `unitrainer_ffi` via `dart:ffi`, uses custom high-contrast route/elevation/workout painters across 4 responsive tabs (`Ride`, `Workouts`, `Routes`, `Sync`), and targets all 5 OS platforms (with `universal_ble` + `maplibre` planned for M2/M3).
+- **Flutter Shell (`app/`)**: Connects to `unitrainer_ffi` via `dart:ffi`, uses custom high-contrast route/elevation/workout painters across 4 responsive tabs (`Ride`, `Workouts`, `Routes`, `Sync`), supports **English (`en`) and Czech (`cs`)** localization (`app/lib/l10n/`) with a live AppBar language switcher, and targets all 5 OS platforms (with `universal_ble` + `maplibre` planned for M2/M3).
 
 See [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md) for the complete M0–M7 architecture and roadmap.
 

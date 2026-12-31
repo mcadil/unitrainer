@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/l10n.dart';
 import '../../models/ride_models.dart';
 import '../../theme/app_theme.dart';
 import 'route_elevation_painter.dart';
@@ -82,6 +83,7 @@ class RideScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final sample = latestTick?.sample;
     final powerW = sample?.powerWatts ?? 0.0;
     final pctFtp = ftpWatts > 0 ? (powerW / ftpWatts * 100.0) : 0.0;
@@ -106,17 +108,18 @@ class RideScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _buildHeaderBar(context, elapsedS, distKm),
+          _buildHeaderBar(context, l10n, elapsedS, distKm),
           const SizedBox(height: 12),
           if (testResult != null) ...[
-            _buildFtpResultBanner(testResult),
+            _buildFtpResultBanner(l10n, testResult),
             const SizedBox(height: 12),
           ],
           if (activeWorkoutName != null || latestTick?.activeSegmentLabel != null) ...[
-            _buildWorkoutCueBanner(),
+            _buildWorkoutCueBanner(l10n),
             const SizedBox(height: 12),
           ],
           _buildTelemetryGrid(
+            l10n: l10n,
             powerW: powerW,
             pctFtp: pctFtp,
             speedKmh: speedKmh,
@@ -135,10 +138,12 @@ class RideScreen extends StatelessWidget {
             builder: (context, constraints) {
               final isWide = constraints.maxWidth >= 780;
               final routeCard = _buildRouteProjectionCard(
+                l10n,
                 sample?.distanceMeters ?? 0.0,
                 primaryGap?.partnerDistanceMeters,
               );
               final elevCard = _buildElevationProfileCard(
+                l10n,
                 sample?.distanceMeters ?? 0.0,
                 primaryGap?.partnerDistanceMeters,
               );
@@ -163,7 +168,7 @@ class RideScreen extends StatelessWidget {
             },
           ),
           const SizedBox(height: 12),
-          _buildControlsCard(context),
+          _buildControlsCard(context, l10n),
         ],
       ),
     );
@@ -171,6 +176,7 @@ class RideScreen extends StatelessWidget {
 
   Widget _buildHeaderBar(
     BuildContext context,
+    AppLocalizations l10n,
     double elapsedS,
     double distKm,
   ) {
@@ -194,9 +200,12 @@ class RideScreen extends StatelessWidget {
                       ),
                 ),
                 Text(
-                  'Elapsed ${formatDurationMmSs(elapsedS)}  •  '
-                  '${distKm.toStringAsFixed(2)} km  •  '
-                  'FTP ${ftpWatts.round()} W  •  Laps $lapCount',
+                  l10n.rideHeaderMetrics(
+                    formatDurationMmSs(elapsedS),
+                    distKm.toStringAsFixed(2),
+                    ftpWatts.round(),
+                    lapCount,
+                  ),
                   style: const TextStyle(
                     color: AppColors.textSecondary,
                     fontSize: 12,
@@ -216,8 +225,8 @@ class RideScreen extends StatelessWidget {
                   ),
                   label: Text(
                     isRunning && !isPaused
-                        ? 'Pause'
-                        : (isPaused ? 'Resume' : 'Start'),
+                        ? l10n.btnPause
+                        : (isPaused ? l10n.btnResume : l10n.btnStart),
                   ),
                 ),
                 OutlinedButton.icon(
@@ -230,13 +239,13 @@ class RideScreen extends StatelessWidget {
                   key: const Key('ride_lap_btn'),
                   onPressed: onMarkLap,
                   icon: const Icon(Icons.flag_outlined, size: 18),
-                  label: const Text('Lap'),
+                  label: Text(l10n.btnLap),
                 ),
                 OutlinedButton.icon(
                   key: const Key('ride_stop_btn'),
                   onPressed: onStopReset,
                   icon: const Icon(Icons.stop_circle_outlined, size: 18),
-                  label: const Text('Reset'),
+                  label: Text(l10n.btnReset),
                 ),
               ],
             ),
@@ -246,10 +255,10 @@ class RideScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildFtpResultBanner(PowerTestResult result) {
+  Widget _buildFtpResultBanner(AppLocalizations l10n, PowerTestResult result) {
     final protocolLabel = result.protocol == 'RampTest'
-        ? 'Ramp Test'
-        : '20-Min FTP Test';
+        ? l10n.protocolRampTest
+        : l10n.protocolFtp20Min;
     return Card(
       color: const Color(0xFF0E2920),
       child: Padding(
@@ -267,8 +276,11 @@ class RideScreen extends StatelessWidget {
                 const SizedBox(width: 10),
                 Flexible(
                   child: Text(
-                    '$protocolLabel Complete — Metric ${result.metricPowerWatts.round()} W  •  '
-                    'New FTP Estimate: ${result.estimatedFtpWatts.round()} W',
+                    l10n.ftpResultBanner(
+                      protocolLabel,
+                      result.metricPowerWatts.round(),
+                      result.estimatedFtpWatts.round(),
+                    ),
                     style: const TextStyle(
                       fontWeight: FontWeight.w700,
                       color: AppColors.textPrimary,
@@ -279,7 +291,7 @@ class RideScreen extends StatelessWidget {
             ),
             FilledButton.tonal(
               onPressed: () => onApplyFtpResult(result.estimatedFtpWatts),
-              child: Text('Apply ${result.estimatedFtpWatts.round()} W FTP'),
+              child: Text(l10n.btnApplyFtp(result.estimatedFtpWatts.round())),
             ),
           ],
         ),
@@ -287,10 +299,10 @@ class RideScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildWorkoutCueBanner() {
+  Widget _buildWorkoutCueBanner(AppLocalizations l10n) {
     final cmd = latestTick?.trainerCommand ?? lastTrainerCommand;
     final targetLabel = cmd == null
-        ? 'Ready'
+        ? l10n.workoutReady
         : cmd.isErg
             ? 'ERG ${cmd.targetPowerWatts ?? 0} W'
             : 'SIM ${(cmd.simGradePercent ?? 0).toStringAsFixed(1)}%';
@@ -309,14 +321,14 @@ class RideScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  activeWorkoutName ?? 'Active Workout',
+                  activeWorkoutName ?? l10n.activeWorkoutFallback,
                   style: const TextStyle(
                     fontSize: 12,
                     color: AppColors.textSecondary,
                   ),
                 ),
                 Text(
-                  latestTick?.activeSegmentLabel ?? 'Press Start or +1s to begin',
+                  latestTick?.activeSegmentLabel ?? l10n.pressStartToBegin,
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
@@ -354,7 +366,7 @@ class RideScreen extends StatelessWidget {
                     ),
                     onPressed: onTriggerRampFailure,
                     icon: const Icon(Icons.pan_tool_outlined, size: 18),
-                    label: const Text('Ramp Failure'),
+                    label: Text(l10n.btnRampFailure),
                   ),
               ],
             ),
@@ -365,6 +377,7 @@ class RideScreen extends StatelessWidget {
   }
 
   Widget _buildTelemetryGrid({
+    required AppLocalizations l10n,
     required double powerW,
     required double pctFtp,
     required double speedKmh,
@@ -384,50 +397,52 @@ class RideScreen extends StatelessWidget {
             ? '↓'
             : '→';
     final coreSubtitle = coreC == null
-        ? 'No thermal reading'
+        ? l10n.metricCoreNoReading
         : '$trendArrow ${coreTempTrendC >= 0 ? '+' : ''}${coreTempTrendC.toStringAsFixed(2)} °C';
 
     final cards = <Widget>[
       _MetricTile(
-        label: 'POWER',
+        label: l10n.metricPower,
         value: '${powerW.round()}',
         unit: 'W',
-        subtitle: '3s ${power3sWatts.round()} W  •  ${pctFtp.round()}% FTP',
+        subtitle: l10n.metricPowerSubtitle(power3sWatts.round(), pctFtp.round()),
         accent: AppColors.power,
       ),
       _MetricTile(
-        label: 'HEART RATE',
+        label: l10n.metricHeartRate,
         value: hrBpm != null ? '$hrBpm' : '--',
         unit: 'bpm',
-        subtitle: 'Coupled HR monitor',
+        subtitle: l10n.metricHeartRateSubtitle,
         accent: AppColors.heartRate,
       ),
       _MetricTile(
-        label: 'SPEED',
+        label: l10n.metricSpeed,
         value: speedKmh.toStringAsFixed(1),
         unit: 'km/h',
-        subtitle: 'Road-load physics',
+        subtitle: l10n.metricSpeedSubtitle,
         accent: AppColors.primary,
       ),
       _MetricTile(
-        label: 'CADENCE',
+        label: l10n.metricCadence,
         value: cadenceRpm != null ? '${cadenceRpm.round()}' : '--',
         unit: 'rpm',
-        subtitle: 'Crank speed',
+        subtitle: l10n.metricCadenceSubtitle,
         accent: AppColors.cadence,
       ),
       _MetricTile(
-        label: 'CORE TEMP',
+        label: l10n.metricCoreTemp,
         value: coreC != null ? coreC.toStringAsFixed(2) : '--',
         unit: '°C',
-        subtitle: fanOverride ? 'SAFETY OVERRIDE ACTIVE' : coreSubtitle,
+        subtitle: fanOverride ? l10n.metricSafetyOverrideActive : coreSubtitle,
         accent: fanOverride ? AppColors.heartRate : AppColors.thermal,
       ),
       _MetricTile(
-        label: 'GRADE',
+        label: l10n.metricGrade,
         value: '${smoothGrade >= 0 ? '+' : ''}${smoothGrade.toStringAsFixed(1)}',
         unit: '%',
-        subtitle: 'Raw ${rawGrade >= 0 ? '+' : ''}${rawGrade.toStringAsFixed(1)}%',
+        subtitle: l10n.metricGradeRaw(
+          '${rawGrade >= 0 ? '+' : ''}${rawGrade.toStringAsFixed(1)}',
+        ),
         accent: gradeToColor(smoothGrade),
       ),
       _GearTile(
@@ -436,17 +451,20 @@ class RideScreen extends StatelessWidget {
         onShiftUp: onShiftUp,
       ),
       _MetricTile(
-        label: 'FAN / PITCH',
+        label: l10n.metricFanPitch,
         value: '${fanPct.round()}',
         unit: '%',
         subtitle: fanOverride
-            ? '100% OVERRIDE  •  Pitch ${pitchDeg.toStringAsFixed(1)}%'
-            : 'Pitch ${pitchDeg.toStringAsFixed(1)}%  •  ${fanMode.label}',
+            ? l10n.metricFanPitchOverride(pitchDeg.toStringAsFixed(1))
+            : l10n.metricFanPitchNormal(
+                pitchDeg.toStringAsFixed(1),
+                fanMode.localizedLabel(l10n),
+              ),
         accent: fanOverride ? AppColors.heartRate : AppColors.positive,
       ),
       if (primaryGap != null)
         _MetricTile(
-          label: 'PACER GAP',
+          label: l10n.metricPacerGap,
           value:
               '${primaryGap.distanceGapMeters >= 0 ? '+' : ''}${primaryGap.distanceGapMeters.round()}',
           unit: 'm',
@@ -479,7 +497,11 @@ class RideScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildRouteProjectionCard(double riderDistM, double? partnerDistM) {
+  Widget _buildRouteProjectionCard(
+    AppLocalizations l10n,
+    double riderDistM,
+    double? partnerDistM,
+  ) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -488,16 +510,16 @@ class RideScreen extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    '2D Route Projection',
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                    l10n.routeProjectionTitle,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
                 if (activeRoute == null)
                   TextButton(
                     onPressed: onQuickLoadSampleRoute,
-                    child: const Text('Load Sample'),
+                    child: Text(l10n.btnLoadSample),
                   ),
               ],
             ),
@@ -525,7 +547,11 @@ class RideScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildElevationProfileCard(double riderDistM, double? partnerDistM) {
+  Widget _buildElevationProfileCard(
+    AppLocalizations l10n,
+    double riderDistM,
+    double? partnerDistM,
+  ) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -537,12 +563,12 @@ class RideScreen extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 8,
               children: [
-                const Text(
-                  'Elevation Profile',
-                  style: TextStyle(fontWeight: FontWeight.w700),
+                Text(
+                  l10n.elevationProfileTitle,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 FilterChip(
-                  label: const Text('Raw overlay'),
+                  label: Text(l10n.chipRawOverlay),
                   selected: showRawOverlay,
                   onSelected: onToggleRawOverlay,
                 ),
@@ -573,25 +599,25 @@ class RideScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildControlsCard(BuildContext context) {
+  Widget _buildControlsCard(BuildContext context, AppLocalizations l10n) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Trainer Simulator & Smoothing Controls',
-              style: TextStyle(fontWeight: FontWeight.w700),
+            Text(
+              l10n.controlsCardTitle,
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 12),
             Row(
               children: [
-                const SizedBox(
+                SizedBox(
                   width: 112,
                   child: Text(
-                    'Pedal Power',
-                    style: TextStyle(color: AppColors.textSecondary),
+                    l10n.labelPedalPower,
+                    style: const TextStyle(color: AppColors.textSecondary),
                   ),
                 ),
                 Expanded(
@@ -620,11 +646,11 @@ class RideScreen extends StatelessWidget {
             ),
             Row(
               children: [
-                const SizedBox(
+                SizedBox(
                   width: 112,
                   child: Text(
-                    'Uphill Diff.',
-                    style: TextStyle(color: AppColors.textSecondary),
+                    l10n.labelUphillDiff,
+                    style: const TextStyle(color: AppColors.textSecondary),
                   ),
                 ),
                 Expanded(
@@ -647,11 +673,11 @@ class RideScreen extends StatelessWidget {
             ),
             Row(
               children: [
-                const SizedBox(
+                SizedBox(
                   width: 112,
                   child: Text(
-                    'Downhill Diff.',
-                    style: TextStyle(color: AppColors.textSecondary),
+                    l10n.labelDownhillDiff,
+                    style: const TextStyle(color: AppColors.textSecondary),
                   ),
                 ),
                 Expanded(
@@ -678,32 +704,32 @@ class RideScreen extends StatelessWidget {
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const Text(
-                  'Feel Preset:',
-                  style: TextStyle(color: AppColors.textSecondary),
+                Text(
+                  l10n.labelFeelPreset,
+                  style: const TextStyle(color: AppColors.textSecondary),
                 ),
                 SegmentedButton<SmoothnessPreset>(
                   segments: SmoothnessPreset.values
                       .map(
                         (p) => ButtonSegment(
                           value: p,
-                          label: Text(p.label),
+                          label: Text(p.localizedLabel(l10n)),
                         ),
                       )
                       .toList(),
                   selected: {smoothnessPreset},
                   onSelectionChanged: (s) => onPresetChanged(s.first),
                 ),
-                const Text(
-                  'Fan:',
-                  style: TextStyle(color: AppColors.textSecondary),
+                Text(
+                  l10n.labelFan,
+                  style: const TextStyle(color: AppColors.textSecondary),
                 ),
                 SegmentedButton<FanModeOption>(
                   segments: FanModeOption.values
                       .map(
                         (m) => ButtonSegment(
                           value: m,
-                          label: Text(m.label),
+                          label: Text(m.localizedLabel(l10n)),
                         ),
                       )
                       .toList(),
@@ -807,15 +833,16 @@ class _GearTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'VIRTUAL GEAR',
-              style: TextStyle(
+            Text(
+              l10n.metricVirtualGear,
+              style: const TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.8,
@@ -867,11 +894,14 @@ class _GearTile extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 4),
-            const Text(
-              '24-speed road table',
+            Text(
+              l10n.metricVirtualGearSubtitle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+              style: const TextStyle(
+                fontSize: 11,
+                color: AppColors.textSecondary,
+              ),
             ),
           ],
         ),

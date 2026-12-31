@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/l10n.dart';
 import '../../models/ride_models.dart';
 import '../../theme/app_theme.dart';
 
@@ -79,16 +80,16 @@ class _SyncScreenState extends State<SyncScreen> {
       _lastFitBytes = null;
       _lastGpxXml = null;
       _summary = null;
-      _statusMessage = 'Session reset. Record new telemetry before exporting.';
+      _statusMessage = context.l10n.syncStatusReset;
     }
   }
 
-  void _runFitExport() {
+  void _runFitExport(AppLocalizations l10n) {
     final bytes = widget.onExportFit();
     if (bytes == null) {
       setState(() {
         _lastFitBytes = null;
-        _statusMessage = 'No samples recorded yet. Ride or seed demo ticks first.';
+        _statusMessage = l10n.syncStatusNoSamples;
       });
       return;
     }
@@ -97,25 +98,24 @@ class _SyncScreenState extends State<SyncScreen> {
     try {
       summary = widget.onGetSummary();
     } catch (err) {
-      errNote = ' (summary unavailable: $err)';
+      errNote = l10n.syncStatusSummaryUnavailable(err.toString());
     }
     final valid = validateFitBinary(bytes);
     setState(() {
       _lastFitBytes = bytes;
       _summary = summary;
       _statusMessage = valid
-          ? 'Exported FIT 2.0 (${bytes.length} bytes, CRC-16 valid)${errNote ?? ''}.'
-          : 'Exported FIT (${bytes.length} bytes) — CRC/header check failed!';
+          ? l10n.syncStatusFitOk(bytes.length, errNote ?? '')
+          : l10n.syncStatusFitFailed(bytes.length);
     });
   }
 
-  void _runGpxExport() {
+  void _runGpxExport(AppLocalizations l10n) {
     final xml = widget.onExportGpx();
     if (xml == null) {
       setState(() {
         _lastGpxXml = null;
-        _statusMessage =
-            'No GPS trackpoints available (load a GPX route and record ticks first).';
+        _statusMessage = l10n.syncStatusNoGpx;
       });
       return;
     }
@@ -128,12 +128,13 @@ class _SyncScreenState extends State<SyncScreen> {
     setState(() {
       _lastGpxXml = xml;
       _summary = summary;
-      _statusMessage = 'Exported GPX 1.1 (${xml.length} chars).';
+      _statusMessage = l10n.syncStatusGpxOk(xml.length);
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final fit = _lastFitBytes;
     final gpx = _lastGpxXml;
     final summary = _summary;
@@ -144,7 +145,7 @@ class _SyncScreenState extends State<SyncScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Export & Cloud Sync',
+            l10n.syncHeaderTitle,
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w800,
                 ),
@@ -157,7 +158,7 @@ class _SyncScreenState extends State<SyncScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Recorded Samples: ${widget.sampleCount}',
+                    l10n.syncRecordedSamples(widget.sampleCount),
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 8),
@@ -167,22 +168,22 @@ class _SyncScreenState extends State<SyncScreen> {
                     children: [
                       FilledButton.icon(
                         key: const Key('export_fit_btn'),
-                        onPressed: _runFitExport,
+                        onPressed: () => _runFitExport(l10n),
                         icon: const Icon(Icons.file_download),
-                        label: const Text('Export .FIT (FIT 2.0 + CORE)'),
+                        label: Text(l10n.btnExportFit),
                       ),
                       FilledButton.tonalIcon(
                         key: const Key('export_gpx_btn'),
-                        onPressed: _runGpxExport,
+                        onPressed: () => _runGpxExport(l10n),
                         icon: const Icon(Icons.route),
-                        label: const Text('Export .GPX (GPX 1.1)'),
+                        label: Text(l10n.btnExportGpx),
                       ),
                       if (widget.sampleCount == 0)
                         OutlinedButton.icon(
                           key: const Key('seed_samples_btn'),
                           onPressed: widget.onSeedSampleTelemetry,
                           icon: const Icon(Icons.play_circle_outline),
-                          label: const Text('Simulate 10s Ride'),
+                          label: Text(l10n.btnSimulate10s),
                         ),
                     ],
                   ),
@@ -201,11 +202,16 @@ class _SyncScreenState extends State<SyncScreen> {
                       children: [
                         Chip(
                           label: Text(
-                            'Dist: ${(summary.totalDistanceMeters / 1000).toStringAsFixed(2)} km',
+                            l10n.chipDist(
+                              (summary.totalDistanceMeters / 1000)
+                                  .toStringAsFixed(2),
+                            ),
                           ),
                         ),
                         Chip(
-                          label: Text('Avg Pwr: ${summary.avgPowerWatts.round()} W'),
+                          label: Text(
+                            l10n.chipAvgPwr(summary.avgPowerWatts.round()),
+                          ),
                         ),
                         if (summary.normalizedPowerWatts != null)
                           Chip(
@@ -214,12 +220,16 @@ class _SyncScreenState extends State<SyncScreen> {
                             ),
                           ),
                         Chip(
-                          label: Text('Ascent: ${summary.totalAscentMeters.round()} m'),
+                          label: Text(
+                            l10n.chipAscent(summary.totalAscentMeters.round()),
+                          ),
                         ),
                         if (summary.maxCoreTempCelsius != null)
                           Chip(
                             label: Text(
-                              'Max Core: ${summary.maxCoreTempCelsius!.toStringAsFixed(2)} °C',
+                              l10n.chipMaxCore(
+                                summary.maxCoreTempCelsius!.toStringAsFixed(2),
+                              ),
                             ),
                           ),
                       ],
@@ -228,13 +238,17 @@ class _SyncScreenState extends State<SyncScreen> {
                   if (fit != null) ...[
                     const SizedBox(height: 12),
                     _ExportVerificationBox(
-                      title: 'FIT 2.0 Verification',
+                      title: l10n.fitVerificationTitle,
                       isValid: validateFitBinary(fit),
-                      summary:
-                          '${fit.length} bytes  •  Header size: ${fit[0]}  •  '
-                          'Signature: ${ascii.decode(fit.sublist(8, 12), allowInvalid: true)}  •  '
-                          'Protocol: 0x${fit[1].toRadixString(16).toUpperCase()}  •  '
-                          'CRC-16: ${validateFitBinary(fit) ? 'VALID' : 'INVALID'}',
+                      summary: l10n.fitVerificationSummary(
+                        fit.length,
+                        fit[0],
+                        ascii.decode(fit.sublist(8, 12), allowInvalid: true),
+                        fit[1].toRadixString(16).toUpperCase(),
+                        validateFitBinary(fit)
+                            ? l10n.statusValid
+                            : l10n.statusInvalid,
+                      ),
                       preview: fit
                           .take(24)
                           .map((b) => b.toRadixString(16).padLeft(2, '0').toUpperCase())
@@ -244,12 +258,14 @@ class _SyncScreenState extends State<SyncScreen> {
                   if (gpx != null) ...[
                     const SizedBox(height: 12),
                     _ExportVerificationBox(
-                      title: 'GPX 1.1 Verification',
+                      title: l10n.gpxVerificationTitle,
                       isValid: gpx.contains('<gpx') && gpx.contains('<power>'),
-                      summary:
-                          '${gpx.length} chars  •  Root <gpx>: ${gpx.contains('<gpx')}  •  '
-                          'TrackPointExtension: ${gpx.contains('TrackPointExtension')}  •  '
-                          '<power>: ${gpx.contains('<power>')}',
+                      summary: l10n.gpxVerificationSummary(
+                        gpx.length,
+                        '${gpx.contains('<gpx')}',
+                        '${gpx.contains('TrackPointExtension')}',
+                        '${gpx.contains('<power>')}',
+                      ),
                       preview: gpx.length > 360 ? '${gpx.substring(0, 360)}...' : gpx,
                     ),
                   ],
@@ -258,44 +274,32 @@ class _SyncScreenState extends State<SyncScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          const Text(
-            '2026 Cloud Connector Strategy',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          Text(
+            l10n.sectionCloudStrategy,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
           Wrap(
             spacing: 12,
             runSpacing: 12,
-            children: const [
+            children: [
               _ConnectorCard(
                 name: 'Strava API v3',
-                status: 'Ready (Header-Token Auth)',
-                accent: Color(0xFFFC4C02),
-                notes:
-                    'Supports OAuth2 authorization, token refresh via '
-                    'Authorization: Bearer headers alongside RFC 6749 bodies, '
-                    'multipart .fit/.gpx uploads tagged trainer=1, and route '
-                    'GPX import. Accounts for June 2026 developer subscription '
-                    'and 1 -> 10 athlete tier.',
+                status: l10n.connectorStravaStatus,
+                accent: const Color(0xFFFC4C02),
+                notes: l10n.connectorStravaNotes,
               ),
               _ConnectorCard(
                 name: 'Garmin Connect Personal API',
-                status: 'Read-Only Pull + 1-Click .FIT Share',
+                status: l10n.connectorGarminStatus,
                 accent: AppColors.primary,
-                notes:
-                    'Targets October 2026 self-service Personal API key -> 24h '
-                    'token for read-only .fit pulls. Direct upload awaits '
-                    'Starter Tier partner approval; immediate UX exports valid '
-                    'FIT 2.0 files for 1-click share/upload.',
+                notes: l10n.connectorGarminNotes,
               ),
               _ConnectorCard(
                 name: 'Intervals.icu',
-                status: 'Open API Ready (Basic API_KEY / Bearer)',
+                status: l10n.connectorIntervalsStatus,
                 accent: AppColors.positive,
-                notes:
-                    'Direct .fit activity uploads and planned workout calendar '
-                    'sync available immediately using Basic API_KEY:<key> or '
-                    'OAuth Bearer tokens.',
+                notes: l10n.connectorIntervalsNotes,
               ),
             ],
           ),

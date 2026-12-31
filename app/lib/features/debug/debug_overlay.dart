@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/l10n.dart';
 import '../../models/ride_models.dart';
 import '../../theme/app_theme.dart';
 
@@ -27,6 +28,7 @@ class DebugOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final connector = snapshot.connector;
     final hasMatchedId =
         quirkProfiles.any((p) => p.id == connector.matchedProfileId);
@@ -62,7 +64,7 @@ class DebugOverlay extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _buildHeader(context),
+                    _buildHeader(l10n),
                     const Divider(height: 1),
                     Flexible(
                       child: SingleChildScrollView(
@@ -71,16 +73,16 @@ class DebugOverlay extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             if (quirkProfiles.isNotEmpty) ...[
-                              _buildProfileSelector(selectedId),
+                              _buildProfileSelector(l10n, selectedId),
                               const SizedBox(height: 10),
                             ],
-                            _buildConnectorSection(connector),
+                            _buildConnectorSection(l10n, connector),
                             const SizedBox(height: 10),
-                            _buildGradePipelineSection(),
+                            _buildGradePipelineSection(l10n),
                             const SizedBox(height: 10),
-                            _buildTelemetrySection(),
+                            _buildTelemetrySection(l10n),
                             const SizedBox(height: 10),
-                            _buildRecentEventsSection(),
+                            _buildRecentEventsSection(l10n),
                           ],
                         ),
                       ),
@@ -95,7 +97,7 @@ class DebugOverlay extends StatelessWidget {
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
+  Widget _buildHeader(AppLocalizations l10n) {
     final isErg = snapshot.activeMode.toUpperCase() == 'ERG';
     final modeColor = isErg ? AppColors.power : AppColors.positive;
     return Container(
@@ -105,11 +107,11 @@ class DebugOverlay extends StatelessWidget {
         children: [
           const Icon(Icons.bug_report, size: 16, color: AppColors.primary),
           const SizedBox(width: 6),
-          const Expanded(
+          Expanded(
             child: Text(
-              'Debug Info',
+              l10n.debugTitle,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
@@ -137,7 +139,7 @@ class DebugOverlay extends StatelessWidget {
           IconButton(
             key: const Key('debug_overlay_close'),
             onPressed: onClose,
-            tooltip: 'Close debug overlay',
+            tooltip: l10n.debugCloseTooltip,
             visualDensity: VisualDensity.compact,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
@@ -152,13 +154,13 @@ class DebugOverlay extends StatelessWidget {
     );
   }
 
-  Widget _buildProfileSelector(String? selectedId) {
+  Widget _buildProfileSelector(AppLocalizations l10n, String? selectedId) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Simulated Trainer Profile',
-          style: TextStyle(
+        Text(
+          l10n.debugSimulatedProfile,
+          style: const TextStyle(
             fontSize: 10,
             fontWeight: FontWeight.w700,
             color: AppColors.textSecondary,
@@ -179,10 +181,13 @@ class DebugOverlay extends StatelessWidget {
               isExpanded: true,
               isDense: true,
               value: selectedId,
-              hint: const Text(
-                'Select trainer profile',
+              hint: Text(
+                l10n.debugSelectProfileHint,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textSecondary,
+                ),
               ),
               dropdownColor: AppColors.surfaceAlt,
               style: const TextStyle(
@@ -213,65 +218,87 @@ class DebugOverlay extends StatelessWidget {
     );
   }
 
-  Widget _buildConnectorSection(ConnectorDebugInfoModel c) {
+  Widget _buildConnectorSection(
+    AppLocalizations l10n,
+    ConnectorDebugInfoModel c,
+  ) {
     final inFlight = c.inFlightOpcode != null
         ? '0x${c.inFlightOpcode!.toRadixString(16).toUpperCase().padLeft(2, '0')}'
-        : 'none';
+        : l10n.debugValNone;
     return _SectionCard(
-      title: 'Trainer Connector',
+      title: l10n.debugSectionConnector,
       rows: [
-        _KvRow('Device', c.deviceName),
-        _KvRow('Profile ID', c.matchedProfileId),
-        _KvRow('Brand', c.brand),
-        _KvRow('Protocol', c.activeProtocol, valueColor: AppColors.primary),
+        _KvRow(l10n.debugKvDevice, c.deviceName),
+        _KvRow(l10n.debugKvProfileId, c.matchedProfileId),
+        _KvRow(l10n.debugKvBrand, c.brand),
         _KvRow(
-          'Control',
-          c.hasControl ? 'granted' : 'none',
+          l10n.debugKvProtocol,
+          c.activeProtocol,
+          valueColor: AppColors.primary,
+        ),
+        _KvRow(
+          l10n.debugKvControl,
+          c.hasControl ? l10n.debugValGranted : l10n.debugValNone,
           valueColor: c.hasControl ? AppColors.positive : AppColors.textSecondary,
         ),
-        _KvRow('In-flight Op', inFlight),
-        _KvRow('Writes', '${c.writesSent} sent / ${c.writesFailed} failed'),
-        _KvRow('Min Period', '${c.minCommandPeriodMs} ms'),
-        _KvRow('ERG Lag', '${c.ergResponseLagSeconds.toStringAsFixed(1)} s'),
-        _KvRow('Grade Bias', '${c.gradeScaleBias.toStringAsFixed(2)}x'),
-        _KvRow('Neg Grade', c.supportsNegativeGrade ? 'yes' : 'no'),
-        _KvRow('Capabilities', c.capabilities.toSummaryString()),
+        _KvRow(l10n.debugKvInFlight, inFlight),
+        _KvRow(l10n.debugKvWrites, l10n.debugValWrites(c.writesSent, c.writesFailed)),
+        _KvRow(l10n.debugKvMinPeriod, '${c.minCommandPeriodMs} ms'),
+        _KvRow(
+          l10n.debugKvErgLag,
+          '${c.ergResponseLagSeconds.toStringAsFixed(1)} s',
+        ),
+        _KvRow(l10n.debugKvGradeBias, '${c.gradeScaleBias.toStringAsFixed(2)}x'),
+        _KvRow(
+          l10n.debugKvNegGrade,
+          c.supportsNegativeGrade ? l10n.debugValYes : l10n.debugValNo,
+        ),
+        _KvRow(l10n.debugKvCapabilities, c.capabilities.toSummaryString()),
         if (c.lastCommandSummary != null)
-          _KvRow('Last Cmd', c.lastCommandSummary!),
+          _KvRow(l10n.debugKvLastCmd, c.lastCommandSummary!),
         if (c.lastError != null)
-          _KvRow('Last Error', c.lastError!, valueColor: AppColors.heartRate),
+          _KvRow(
+            l10n.debugKvLastError,
+            c.lastError!,
+            valueColor: AppColors.heartRate,
+          ),
       ],
     );
   }
 
-  Widget _buildGradePipelineSection() {
+  Widget _buildGradePipelineSection(AppLocalizations l10n) {
     return _SectionCard(
-      title: 'Grade Pipeline',
+      title: l10n.debugSectionGrade,
       rows: [
-        _KvRow('Raw Grade', '${snapshot.rawGradePercent.toStringAsFixed(2)}%'),
         _KvRow(
-          'Lookahead',
+          l10n.debugKvRawGrade,
+          '${snapshot.rawGradePercent.toStringAsFixed(2)}%',
+        ),
+        _KvRow(
+          l10n.debugKvLookahead,
           '${snapshot.lookaheadGradePercent.toStringAsFixed(2)}%',
         ),
         _KvRow(
-          'Shaped Grade',
+          l10n.debugKvShapedGrade,
           '${snapshot.shapedGradePercent.toStringAsFixed(2)}%',
           valueColor: AppColors.cadence,
         ),
         _KvRow(
-          'Slew Rate',
+          l10n.debugKvSlewRate,
           '${snapshot.shaperRatePctPerS.toStringAsFixed(2)} %/s',
         ),
         _KvRow(
-          'Difficulty',
-          'up ${(snapshot.uphillDifficulty * 100).round()}% / '
-              'dn ${(snapshot.downhillDifficulty * 100).round()}%',
+          l10n.debugKvDifficulty,
+          l10n.debugValDifficulty(
+            (snapshot.uphillDifficulty * 100).round(),
+            (snapshot.downhillDifficulty * 100).round(),
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildTelemetrySection() {
+  Widget _buildTelemetrySection(AppLocalizations l10n) {
     final cadenceText = snapshot.cadenceRpm != null
         ? '${snapshot.cadenceRpm!.toStringAsFixed(0)} rpm'
         : '--';
@@ -281,56 +308,62 @@ class DebugOverlay extends StatelessWidget {
         ? '${snapshot.coreTempCelsius!.toStringAsFixed(2)} °C'
         : '--';
     final fanText = snapshot.fanSafetyOverride
-        ? '${snapshot.fanPercent.toStringAsFixed(0)}% (SAFETY 100%)'
+        ? l10n.debugValFanOverride(snapshot.fanPercent.toStringAsFixed(0))
         : '${snapshot.fanPercent.toStringAsFixed(0)}%';
 
     return _SectionCard(
-      title: 'Telemetry & Actuators',
+      title: l10n.debugSectionTelemetry,
       rows: [
-        _KvRow('Session', snapshot.sessionName),
+        _KvRow(l10n.debugKvSession, snapshot.sessionName),
         _KvRow(
-          'Clock',
+          l10n.debugKvClock,
           '${formatDurationMmSs(snapshot.elapsedSeconds)} '
-              '(${snapshot.paused ? 'PAUSED' : 'LIVE'})',
+              '(${snapshot.paused ? l10n.debugValPaused : l10n.debugValLive})',
         ),
-        _KvRow('Samples / Laps', '${snapshot.sampleCount} / ${snapshot.lapCount}'),
         _KvRow(
-          'Power',
+          l10n.debugKvSamplesLaps,
+          '${snapshot.sampleCount} / ${snapshot.lapCount}',
+        ),
+        _KvRow(
+          l10n.debugKvPower,
           '${snapshot.powerWatts.toStringAsFixed(0)} W',
           valueColor: AppColors.power,
         ),
         _KvRow(
-          'Speed',
+          l10n.debugKvSpeed,
           '${snapshot.speedKmh.toStringAsFixed(1)} km/h '
               '(${snapshot.speedMps.toStringAsFixed(2)} m/s)',
         ),
         _KvRow(
-          'Distance',
+          l10n.debugKvDistance,
           '${(snapshot.distanceMeters / 1000.0).toStringAsFixed(2)} km',
         ),
-        _KvRow('Cadence / HR', '$cadenceText / $hrText'),
-        _KvRow('Core Temp', coreText),
-        _KvRow('Virtual Gear', '${snapshot.currentGear} / 24'),
+        _KvRow(l10n.debugKvCadenceHr, '$cadenceText / $hrText'),
+        _KvRow(l10n.debugKvCoreTemp, coreText),
+        _KvRow(l10n.debugKvVirtualGear, '${snapshot.currentGear} / 24'),
         _KvRow(
-          'Smart Fan',
+          l10n.debugKvSmartFan,
           fanText,
           valueColor: snapshot.fanSafetyOverride ? AppColors.heartRate : null,
         ),
-        _KvRow('Pitch', '${snapshot.pitchGradePercent.toStringAsFixed(2)}%'),
+        _KvRow(
+          l10n.debugKvPitch,
+          '${snapshot.pitchGradePercent.toStringAsFixed(2)}%',
+        ),
         if (snapshot.activeWorkoutSegment != null)
-          _KvRow('Segment', snapshot.activeWorkoutSegment!),
+          _KvRow(l10n.debugKvSegment, snapshot.activeWorkoutSegment!),
       ],
     );
   }
 
-  Widget _buildRecentEventsSection() {
+  Widget _buildRecentEventsSection(AppLocalizations l10n) {
     final newestFirst = snapshot.recentEvents.reversed.toList();
     return _SectionCard(
-      title: 'Recent Events',
+      title: l10n.debugSectionEvents,
       customChild: newestFirst.isEmpty
-          ? const Text(
-              'No events recorded yet.',
-              style: TextStyle(
+          ? Text(
+              l10n.debugNoEvents,
+              style: const TextStyle(
                 fontSize: 10.5,
                 fontFamily: 'monospace',
                 color: AppColors.textSecondary,

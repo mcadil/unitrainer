@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/l10n.dart';
 import '../../models/ride_models.dart';
 import '../../theme/app_theme.dart';
 import 'workout_builder_screen.dart';
@@ -24,6 +25,7 @@ class WorkoutsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final powerTests = catalog.where((w) => w.isPowerTest).toList();
     final structured = catalog.where((w) => !w.isPowerTest).toList();
 
@@ -42,13 +44,13 @@ class WorkoutsScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Power Tests & Structured Workouts',
+                    l10n.workoutsHeaderTitle,
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.w800,
                         ),
                   ),
                   Text(
-                    'Scaled to active FTP: ${ftpWatts.round()} W',
+                    l10n.workoutsScaledToFtp(ftpWatts.round()),
                     style: const TextStyle(color: AppColors.textSecondary),
                   ),
                 ],
@@ -67,14 +69,14 @@ class WorkoutsScreen extends StatelessWidget {
                   );
                 },
                 icon: const Icon(Icons.tune),
-                label: const Text('Custom Builder'),
+                label: Text(l10n.btnCustomBuilder),
               ),
             ],
           ),
           const SizedBox(height: 16),
-          const Text(
-            'FTP Power Tests',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          Text(
+            l10n.sectionFtpPowerTests,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
           LayoutBuilder(
@@ -111,9 +113,9 @@ class WorkoutsScreen extends StatelessWidget {
             },
           ),
           const SizedBox(height: 20),
-          const Text(
-            'Built-In Structured Library',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          Text(
+            l10n.sectionBuiltInLibrary,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
           LayoutBuilder(
@@ -158,6 +160,7 @@ class _WorkoutCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -210,7 +213,7 @@ class _WorkoutCard extends StatelessWidget {
                 ),
                 FilledButton.tonal(
                   onPressed: onStart,
-                  child: const Text('Start'),
+                  child: Text(l10n.btnStart),
                 ),
               ],
             ),
