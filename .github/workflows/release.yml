@@ -232,7 +232,9 @@ jobs:
         with:
           workspaces: rust
           key: android
-      - uses: taiki-e/install-action@cargo-ndk
+      - name: Install cargo-ndk
+        shell: bash
+        run: cargo install cargo-ndk --locked
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
