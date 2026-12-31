@@ -1,0 +1,57 @@
+# Rust build artifacts
+/rust/target/
+target/
+Cargo.lock.bak
+**/*.rs.bk
+
+# Flutter / Dart artifacts
+/app/.dart_tool/
+/app/.flutter-plugins
+/app/.flutter-plugins-dependencies
+/app/.packages
+/app/build/
+/app/coverage/
+/app/android/.gradle/
+/app/android/local.properties
+/app/android/app/debug/
+/app/android/app/profile/
+/app/android/app/release/
+/app/ios/Pods/
+/app/ios/.symlinks/
+/app/ios/Flutter/Flutter.framework
+/app/ios/Flutter/Flutter.podspec
+/app/ios/Flutter/Generated.xcconfig
+/app/ios/Flutter/app.flx
+/app/ios/Flutter/app.zip
+/app/ios/Flutter/flutter_assets/
+/app/ios/Flutter/flutter_export_environment.sh
+/app/macos/Pods/
+/app/macos/Flutter/ephemeral/
+/app/linux/flutter/ephemeral/
+/app/windows/flutter/ephemeral/
+/app/.metadata
+
+# Native library outputs copied for local dev
+*.so
+*.dylib
+*.dll
+*.a
+*.lib
+*.pdb
+
+# IDE & OS files
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Local secrets & exported rides
+.env
+.env.*
+*.local.json
+*.fit
+*.gpx
+!tests/fixtures/*.fit
+!tests/fixtures/*.gpx

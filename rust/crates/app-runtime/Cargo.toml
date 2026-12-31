@@ -1,0 +1,18 @@
+[package]
+name = "app-runtime"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+core-domain.workspace = true
+route-engine.workspace = true
+physics-shaper.workspace = true
+workout-engine.workspace = true
+protocol-drivers.workspace = true
+export-io.workspace = true
+sim-harness.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+chrono.workspace = true

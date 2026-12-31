@@ -1,0 +1,114 @@
+# Builds and tests Cyklotrenazer on hosted Linux and Windows runners.
+# Run it from the "Actions" tab ("Run workflow") or by pushing to main.
+# Downloadable results appear as workflow artifacts (release bundles).
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.os_name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os_name: linux
+            runner: ubuntu-latest
+            artifact_path: cyklotrenazer-linux.tar.gz
+          - os_name: windows
+            runner: windows-latest
+            artifact_path: app/build/windows/x64/runner/Release
+    steps:
+      - uses: actions/checkout@v4
+
+      # Flutter's Linux desktop target needs these native build tools.
+      - name: Install Linux desktop dependencies
+        if: matrix.os_name == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Format, lint and test (Rust + Flutter)
+        run: dart run tool/build.dart check
+
+      - name: Build release bundle
+        run: dart run tool/build.dart build --target=${{ matrix.os_name }} --release
+
+      - name: Verify and prepare Windows bundle
+        if: matrix.os_name == 'windows'
+        shell: pwsh
+        run: |
+          $dir = "app/build/windows/x64/runner/Release"
+          $requiredFiles = @(
+            "$dir/cyklotrenazer_app.exe",
+            "$dir/cyklotrenazer_ffi.dll",
+            "$dir/flutter_windows.dll",
+            "$dir/data/app.so",
+            "$dir/data/icudtl.dat"
+          )
+          foreach ($f in $requiredFiles) {
+            if (-not (Test-Path -Path $f -PathType Leaf)) {
+              throw "Missing required Windows bundle file: $f"
+            }
+          }
+          if (-not (Test-Path -Path "$dir/data/flutter_assets" -PathType Container)) {
+            throw "Missing required Windows bundle directory: $dir/data/flutter_assets"
+          }
+          @'
+          Cyklotrenazer - Windows x64 Portable Release
+          ============================================
+
+          How to run:
+            1. Extract the entire zip archive to a folder (do NOT run directly from inside the zip).
+            2. Keep all files and the data\ folder together next to cyklotrenazer_app.exe.
+            3. Double-click cyklotrenazer_app.exe to start the app.
+
+          Troubleshooting:
+            - If Windows reports a missing VCRUNTIME140.dll or MSVCP140.dll, install the
+              official Microsoft Visual C++ Redistributable (x64):
+              https://aka.ms/vs/17/release/vc_redist.x64.exe
+            - Windows SmartScreen may warn on unsigned executables: choose "More info" -> "Run anyway".
+          '@ | Set-Content -Encoding UTF8 "$dir/README-WINDOWS.txt"
+          Get-ChildItem -Recurse $dir | Select-Object FullName, Length
+
+      - name: Verify and archive Linux bundle (preserves +x permissions)
+        if: matrix.os_name == 'linux'
+        shell: bash
+        run: |
+          dir="app/build/linux/x64/release/bundle"
+          test -x "$dir/cyklotrenazer_app"
+          test -f "$dir/lib/libcyklotrenazer_ffi.so"
+          test -f "$dir/lib/libflutter_linux_gtk.so"
+          test -f "$dir/lib/libapp.so"
+          test -f "$dir/data/icudtl.dat"
+          test -d "$dir/data/flutter_assets"
+          tar -czf cyklotrenazer-linux.tar.gz -C "$dir" .
+          ls -lh cyklotrenazer-linux.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cyklotrenazer-${{ matrix.os_name }}
+          path: ${{ matrix.artifact_path }}
+          if-no-files-found: error

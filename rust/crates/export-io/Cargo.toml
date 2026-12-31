@@ -1,0 +1,17 @@
+[package]
+name = "export-io"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+core-domain.workspace = true
+chrono.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+quick-xml.workspace = true
+
+[dev-dependencies]
+fitparser.workspace = true
+route-engine.workspace = true
+workout-engine.workspace = true

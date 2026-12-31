@@ -1,0 +1,20 @@
+[package]
+name = "app-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "cyklotrenazer_ffi"
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+app-runtime.workspace = true
+core-domain.workspace = true
+physics-shaper.workspace = true
+protocol-drivers.workspace = true
+route-engine.workspace = true
+sim-harness.workspace = true
+workout-engine.workspace = true
+serde.workspace = true
+serde_json.workspace = true
