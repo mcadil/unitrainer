@@ -94,6 +94,30 @@ enum FfiCommand {
     SetTrainerOverrides {
         overrides: QuirkOverrides,
     },
+    IngestBleNotification {
+        characteristic_uuid: String,
+        bytes: Vec<u8>,
+        now_ms: i64,
+        #[serde(default)]
+        from_trainer: bool,
+    },
+    StepLiveHardware {
+        dt_seconds: f64,
+        now_ms: i64,
+    },
+    PollOutboundGattWrites {
+        now_ms: i64,
+    },
+    ReportGattWriteResult {
+        characteristic_uuid: String,
+        ok: bool,
+        error: Option<String>,
+        #[serde(default)]
+        write_id: Option<u64>,
+    },
+    SetPowerMatchEnabled {
+        enabled: bool,
+    },
 }
 
 #[derive(Debug, Serialize)]
@@ -332,7 +356,7 @@ fn dispatch_command(handle: &mut UniTrainerEngineHandle, raw_json: &str) -> Stri
         }
         FfiCommand::ResetSession => {
             // Preserve user-configured rider profile, route, shaper settings, fan mode,
-            // and negotiated trainer profile/overrides.
+            // PowerMatch preference, and negotiated trainer profile/overrides.
             let profile = handle.engine.rider_profile.clone();
             let route = handle.engine.route.clone();
             let shaper = handle.engine.grade_shaper.clone();
@@ -340,9 +364,11 @@ fn dispatch_command(handle: &mut UniTrainerEngineHandle, raw_json: &str) -> Stri
             let registry = handle.engine.quirk_registry.clone();
             let overrides = handle.engine.trainer_overrides.clone();
             let discovered = handle.engine.trainer_connector.discovered.clone();
+            let power_match_enabled = handle.engine.is_power_match_enabled();
             let mut next = SessionEngine::new(profile);
             next.quirk_registry = registry;
             next.connect_trainer(&discovered, Some(overrides));
+            next.set_power_match_enabled(power_match_enabled);
             if let Some(r) = route {
                 next.load_route(r);
             }
@@ -400,6 +426,49 @@ fn dispatch_command(handle: &mut UniTrainerEngineHandle, raw_json: &str) -> Stri
         } => ok_json(handle.engine.connect_trainer(&discovered, overrides)),
         FfiCommand::SetTrainerOverrides { overrides } => {
             ok_json(handle.engine.update_trainer_overrides(overrides))
+        }
+        FfiCommand::IngestBleNotification {
+            characteristic_uuid,
+            bytes,
+            now_ms,
+            from_trainer,
+        } => match handle.engine.ingest_ble_notification_with_source(
+            &characteristic_uuid,
+            &bytes,
+            now_ms,
+            from_trainer,
+        ) {
+            Ok(summary) => ok_json(summary),
+            Err(err) => err_json(err.to_string()),
+        },
+        FfiCommand::StepLiveHardware { dt_seconds, now_ms } => {
+            if !dt_seconds.is_finite() || dt_seconds < 0.0 || dt_seconds > MAX_PHYSICS_DT_SECONDS {
+                return err_json(format!(
+                    "dt_seconds must be within 0..={MAX_PHYSICS_DT_SECONDS}, got {dt_seconds}"
+                ));
+            }
+            ok_json(handle.engine.step_live_hardware(dt_seconds, now_ms))
+        }
+        FfiCommand::PollOutboundGattWrites { now_ms } => {
+            ok_json(handle.engine.poll_outbound_gatt_writes(now_ms))
+        }
+        FfiCommand::ReportGattWriteResult {
+            characteristic_uuid,
+            ok,
+            error,
+            write_id,
+        } => {
+            handle.engine.report_gatt_write_result_for_write(
+                &characteristic_uuid,
+                ok,
+                error,
+                write_id,
+            );
+            ok_json(serde_json::json!({ "recorded": true }))
+        }
+        FfiCommand::SetPowerMatchEnabled { enabled } => {
+            handle.engine.set_power_match_enabled(enabled);
+            ok_json(serde_json::json!({ "power_match_enabled": enabled }))
         }
     }
 }

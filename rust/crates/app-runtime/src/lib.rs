@@ -15,10 +15,17 @@ use physics_shaper::{
     VirtualShifting, MAX_PHYSICS_DT_SECONDS,
 };
 use protocol_drivers::{
-    decode_control_point_response, decode_machine_status, ConnectorDebugInfo, DeviceQuirkRegistry,
-    DiscoveredTrainer, FtmsCommand, FtmsControlQueue, FtmsMachineStatus, GattTransport,
-    PowerMatchController, QuirkOverrides, TrainerDriver, TrainerProtocol,
-    UniversalTrainerConnector, UUID_FTMS_CONTROL_POINT,
+    decode_control_point_response, decode_csc_measurement, decode_cycling_power_measurement,
+    decode_health_thermometer, decode_heart_rate_measurement, decode_indoor_bike_data,
+    decode_machine_status, encode_fec_page49_target_power, encode_fec_page51_track_resistance,
+    encode_wahoo_set_erg_power, encode_wahoo_set_sim_grade, fuse_telemetry, ConnectorDebugInfo,
+    CscTracker, DeviceQuirkRegistry, DiscoveredTrainer, FtmsCommand, FtmsControlQueue,
+    FtmsMachineStatus, GattTransport, PowerMatchController, ProtocolError, QuirkOverrides,
+    TrainerDriver, TrainerProtocol, UniversalTrainerConnector, UUID_CSC_MEASUREMENT,
+    UUID_CYCLING_POWER_MEASUREMENT, UUID_CYCLING_POWER_SERVICE, UUID_FTMS_CONTROL_POINT,
+    UUID_FTMS_SERVICE, UUID_FTMS_STATUS, UUID_HEALTH_THERMOMETER_MEASUREMENT,
+    UUID_HEART_RATE_MEASUREMENT, UUID_INDOOR_BIKE_DATA, UUID_TACX_FEC_RX_NOTIFY,
+    UUID_TACX_FEC_SERVICE, UUID_TACX_FEC_TX_WRITE, UUID_WAHOO_LEGACY_CONTROL,
 };
 use route_engine::{
     condition_route, import_gpx_str, ConditionedRoute, RouteError, SmoothingConfig,
@@ -31,6 +38,36 @@ use workout_engine::{PowerTestResult, TrainerTarget, Workout, WorkoutError, Work
 
 /// Maximum number of diagnostic events retained by [`SessionEngine`].
 const MAX_RECENT_EVENTS: usize = 16;
+
+/// Live BLE sensor readings older than this threshold expire automatically.
+pub const STALE_SENSOR_MS: i64 = 5_000;
+
+/// Maximum queued non-FTMS outbound GATT writes (drops oldest when exceeded).
+const MAX_PENDING_NON_FTMS_WRITES: usize = 4;
+
+/// Encoded GATT write frame polled by Flutter to forward over live BLE.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OutboundGattWrite {
+    pub write_id: u64,
+    pub service_uuid: String,
+    pub characteristic_uuid: String,
+    pub bytes: Vec<u8>,
+    pub with_response: bool,
+    pub summary: String,
+}
+
+/// Summary returned after decoding a raw BLE notification frame in Rust.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BlePacketSummary {
+    pub characteristic_uuid: String,
+    pub kind: String,
+    pub power_watts: Option<f64>,
+    pub cadence_rpm: Option<f64>,
+    pub speed_mps: Option<f64>,
+    pub heart_rate_bpm: Option<u8>,
+    pub core_temp_celsius: Option<f64>,
+    pub ftms_has_control: Option<bool>,
+}
 
 /// Errors produced by [`SessionEngine`].
 #[derive(Debug, Error)]
@@ -172,6 +209,23 @@ pub struct SessionEngine {
     pub current_timestamp_ms: i64,
     pub elapsed_seconds: f64,
     pub samples: Vec<TelemetrySample>,
+    power_match_enabled: bool,
+    live_trainer_power: Option<(f64, i64)>,
+    live_trainer_cadence: Option<(f64, i64)>,
+    live_trainer_speed_kmh: Option<(f64, i64)>,
+    live_trainer_hr: Option<(u8, i64)>,
+    live_ext_power: Option<(f64, i64)>,
+    live_ext_cadence: Option<(f64, i64)>,
+    live_csc_speed_mps: Option<(f64, i64)>,
+    live_csc_cadence: Option<(f64, i64)>,
+    live_hr_bpm: Option<(u8, i64)>,
+    live_core_temp: Option<(f64, i64)>,
+    live_ext_power_for_tick: Option<f64>,
+    csc_tracker: CscTracker,
+    cps_prev_crank: Option<(u16, u16, i64)>,
+    next_gatt_write_id: u64,
+    pending_non_ftms_writes: VecDeque<OutboundGattWrite>,
+    in_flight_ftms_write: Option<(u64, u8, String)>,
     last_mode_was_erg: bool,
     last_erg_sent_watts: Option<u16>,
     last_erg_sent_ms: Option<i64>,
@@ -209,6 +263,23 @@ impl SessionEngine {
             current_timestamp_ms: now_ms,
             elapsed_seconds: 0.0,
             samples: Vec::new(),
+            power_match_enabled: false,
+            live_trainer_power: None,
+            live_trainer_cadence: None,
+            live_trainer_speed_kmh: None,
+            live_trainer_hr: None,
+            live_ext_power: None,
+            live_ext_cadence: None,
+            live_csc_speed_mps: None,
+            live_csc_cadence: None,
+            live_hr_bpm: None,
+            live_core_temp: None,
+            live_ext_power_for_tick: None,
+            csc_tracker: CscTracker::default(),
+            cps_prev_crank: None,
+            next_gatt_write_id: 1,
+            pending_non_ftms_writes: VecDeque::with_capacity(MAX_PENDING_NON_FTMS_WRITES),
+            in_flight_ftms_write: None,
             last_mode_was_erg: false,
             last_erg_sent_watts: None,
             last_erg_sent_ms: None,
@@ -228,6 +299,12 @@ impl SessionEngine {
         engine
     }
 
+    fn alloc_write_id(&mut self) -> u64 {
+        let id = self.next_gatt_write_id;
+        self.next_gatt_write_id = self.next_gatt_write_id.wrapping_add(1).max(1);
+        id
+    }
+
     fn record_event(&mut self, msg: String) {
         if self.recent_events.len() >= MAX_RECENT_EVENTS {
             self.recent_events.pop_front();
@@ -235,9 +312,52 @@ impl SessionEngine {
         self.recent_events.push_back(msg);
     }
 
+    fn enqueue_non_ftms_write(&mut self, write: OutboundGattWrite) {
+        if self.pending_non_ftms_writes.len() >= MAX_PENDING_NON_FTMS_WRITES {
+            self.pending_non_ftms_writes.pop_front();
+        }
+        self.pending_non_ftms_writes.push_back(write);
+    }
+
+    /// Clears transient live BLE sensor samples and pending outbound writes.
+    pub fn clear_live_ble_state(&mut self) {
+        self.live_trainer_power = None;
+        self.live_trainer_cadence = None;
+        self.live_trainer_speed_kmh = None;
+        self.live_trainer_hr = None;
+        self.live_ext_power = None;
+        self.live_ext_cadence = None;
+        self.live_csc_speed_mps = None;
+        self.live_csc_cadence = None;
+        self.live_hr_bpm = None;
+        self.live_core_temp = None;
+        self.live_ext_power_for_tick = None;
+        self.csc_tracker.reset();
+        self.cps_prev_crank = None;
+        self.pending_non_ftms_writes.clear();
+        self.in_flight_ftms_write = None;
+        self.power_match.reset();
+    }
+
+    /// Enables or disables anti-windup PowerMatch offset control in ERG mode.
+    pub fn set_power_match_enabled(&mut self, enabled: bool) {
+        self.power_match_enabled = enabled;
+        if !enabled {
+            self.power_match.reset();
+        }
+        self.record_event(format!(
+            "power match: {}",
+            if enabled { "ON" } else { "OFF" }
+        ));
+    }
+
+    pub fn is_power_match_enabled(&self) -> bool {
+        self.power_match_enabled
+    }
+
     /// Negotiates a trainer protocol and quirk profile for `discovered`,
-    /// resetting `ftms_queue` and `trainer_gate`, and clearing prior overrides
-    /// when `overrides` is `None`.
+    /// resetting `ftms_queue`, `trainer_gate`, and live BLE buffers, and clearing
+    /// prior overrides when `overrides` is `None`.
     pub fn connect_trainer(
         &mut self,
         discovered: &DiscoveredTrainer,
@@ -252,6 +372,10 @@ impl SessionEngine {
         self.ftms_queue = FtmsControlQueue::new();
         self.trainer_gate.min_period_ms = connector.profile.min_command_period_ms;
         self.trainer_gate.reset();
+        self.clear_live_ble_state();
+        self.last_mode_was_erg = false;
+        self.last_erg_sent_watts = None;
+        self.last_erg_sent_ms = None;
         let info = connector.debug_info();
         self.trainer_connector = connector;
         self.record_event(format!(
@@ -259,6 +383,394 @@ impl SessionEngine {
             info.device_name, info.active_protocol, info.matched_profile_id
         ));
         info
+    }
+
+    /// Decodes a raw BLE GATT notification/indication payload assuming it
+    /// originated from a standalone sensor or FTMS control characteristic.
+    pub fn ingest_ble_notification(
+        &mut self,
+        characteristic_uuid: &str,
+        bytes: &[u8],
+        now_ms: i64,
+    ) -> Result<BlePacketSummary, RuntimeError> {
+        self.ingest_ble_notification_with_source(characteristic_uuid, bytes, now_ms, false)
+    }
+
+    /// Decodes a raw BLE GATT notification/indication payload, tagging whether
+    /// it originated from the connected trainer so dual-advertising trainers
+    /// exposing `0x2A63` do not drive PowerMatch against themselves.
+    pub fn ingest_ble_notification_with_source(
+        &mut self,
+        characteristic_uuid: &str,
+        bytes: &[u8],
+        now_ms: i64,
+        from_trainer: bool,
+    ) -> Result<BlePacketSummary, RuntimeError> {
+        let uuid = normalize_ble_uuid(characteristic_uuid);
+        let mut summary = BlePacketSummary {
+            characteristic_uuid: uuid.clone(),
+            kind: "unknown".into(),
+            power_watts: None,
+            cadence_rpm: None,
+            speed_mps: None,
+            heart_rate_bpm: None,
+            core_temp_celsius: None,
+            ftms_has_control: None,
+        };
+
+        match uuid.as_str() {
+            UUID_INDOOR_BIKE_DATA => {
+                let ibd = decode_indoor_bike_data(bytes)
+                    .map_err(|e| RuntimeError::InvalidInput(format!("FTMS 0x2AD2 decode: {e}")))?;
+                summary.kind = "ftms_indoor_bike_data".into();
+                if let Some(p) = ibd.instantaneous_power_watts {
+                    let watts = f64::from(p).max(0.0);
+                    self.live_trainer_power = Some((watts, now_ms));
+                    summary.power_watts = Some(watts);
+                }
+                if let Some(cad) = ibd.instantaneous_cadence_rpm {
+                    if cad.is_finite() && cad >= 0.0 {
+                        self.live_trainer_cadence = Some((cad, now_ms));
+                        summary.cadence_rpm = Some(cad);
+                    }
+                }
+                if let Some(spd_kmh) = ibd.instantaneous_speed_kmh {
+                    if spd_kmh.is_finite() && spd_kmh >= 0.0 {
+                        self.live_trainer_speed_kmh = Some((spd_kmh, now_ms));
+                        summary.speed_mps = Some(spd_kmh / 3.6);
+                    }
+                }
+                if let Some(hr) = ibd.heart_rate_bpm {
+                    if hr > 0 {
+                        self.live_trainer_hr = Some((hr, now_ms));
+                        summary.heart_rate_bpm = Some(hr);
+                    }
+                }
+            }
+            UUID_FTMS_CONTROL_POINT => {
+                let resp = decode_control_point_response(bytes)
+                    .map_err(|e| RuntimeError::InvalidInput(format!("FTMS 0x2AD9 decode: {e}")))?;
+                summary.kind = "ftms_control_response".into();
+                self.ftms_queue.on_indication(resp);
+                if self.ftms_queue.in_flight_opcode().is_none() {
+                    self.in_flight_ftms_write = None;
+                }
+                let has_ctrl = self.ftms_queue.has_control();
+                self.trainer_connector.sync_ftms_state(has_ctrl);
+                summary.ftms_has_control = Some(has_ctrl);
+            }
+            UUID_FTMS_STATUS => {
+                let status = decode_machine_status(bytes)
+                    .map_err(|e| RuntimeError::InvalidInput(format!("FTMS 0x2ADA decode: {e}")))?;
+                summary.kind = "ftms_status".into();
+                self.ftms_queue.on_machine_status(&status);
+                if self.ftms_queue.in_flight_opcode().is_none() {
+                    self.in_flight_ftms_write = None;
+                }
+                let has_ctrl = self.ftms_queue.has_control();
+                self.trainer_connector.sync_ftms_state(has_ctrl);
+                summary.ftms_has_control = Some(has_ctrl);
+                if matches!(status, FtmsMachineStatus::ControlPermissionLost) {
+                    self.trainer_gate.reset();
+                    self.ftms_queue.enqueue(FtmsCommand::RequestControl);
+                    self.record_event("FTMS 0xFF control permission lost".into());
+                }
+            }
+            UUID_HEART_RATE_MEASUREMENT => {
+                let hrm = decode_heart_rate_measurement(bytes)
+                    .map_err(|e| RuntimeError::InvalidInput(format!("HRS 0x2A37 decode: {e}")))?;
+                summary.kind = "heart_rate".into();
+                let hr = hrm.heart_rate_bpm.min(u16::from(u8::MAX)) as u8;
+                if hr > 0 {
+                    self.live_hr_bpm = Some((hr, now_ms));
+                    summary.heart_rate_bpm = Some(hr);
+                }
+            }
+            UUID_CYCLING_POWER_MEASUREMENT => {
+                let cps = decode_cycling_power_measurement(bytes)
+                    .map_err(|e| RuntimeError::InvalidInput(format!("CPS 0x2A63 decode: {e}")))?;
+                summary.kind = "cycling_power".into();
+                let watts = f64::from(cps.instantaneous_power_watts).max(0.0);
+                if from_trainer {
+                    self.live_trainer_power = Some((watts, now_ms));
+                } else {
+                    self.live_ext_power = Some((watts, now_ms));
+                }
+                summary.power_watts = Some(watts);
+                if let (Some(revs), Some(ticks)) =
+                    (cps.cumulative_crank_revs, cps.last_crank_event_time_1024s)
+                {
+                    if let Some((prev_revs, prev_ticks, prev_ms)) = self.cps_prev_crank {
+                        let elapsed_ms = now_ms.saturating_sub(prev_ms);
+                        if !(0..=60_000).contains(&elapsed_ms) {
+                            // Reject >64s crank-time wrap aliases or clock jumps.
+                            self.cps_prev_crank = Some((revs, ticks, now_ms));
+                        } else {
+                            let d_revs = revs.wrapping_sub(prev_revs);
+                            let d_ticks = ticks.wrapping_sub(prev_ticks);
+                            if d_revs == 0 {
+                                // Keep prev_ms anchored so coasting drops cadence to 0 after 2.5s.
+                                if elapsed_ms >= 2_500 {
+                                    if from_trainer {
+                                        self.live_trainer_cadence = Some((0.0, now_ms));
+                                    } else {
+                                        self.live_ext_cadence = Some((0.0, now_ms));
+                                    }
+                                    summary.cadence_rpm = Some(0.0);
+                                }
+                            } else if d_ticks > 0 {
+                                let dt_s = f64::from(d_ticks) / 1024.0;
+                                if dt_s <= CscTracker::MAX_EVENT_GAP_SECONDS {
+                                    let rpm = (f64::from(d_revs) / dt_s) * 60.0;
+                                    if rpm.is_finite()
+                                        && rpm > 0.0
+                                        && rpm <= CscTracker::MAX_PLAUSIBLE_CADENCE_RPM
+                                    {
+                                        if from_trainer {
+                                            self.live_trainer_cadence = Some((rpm, now_ms));
+                                        } else {
+                                            self.live_ext_cadence = Some((rpm, now_ms));
+                                        }
+                                        summary.cadence_rpm = Some(rpm);
+                                    }
+                                }
+                                self.cps_prev_crank = Some((revs, ticks, now_ms));
+                            } else {
+                                self.cps_prev_crank = Some((revs, ticks, now_ms));
+                            }
+                        }
+                    } else {
+                        self.cps_prev_crank = Some((revs, ticks, now_ms));
+                    }
+                }
+            }
+            UUID_CSC_MEASUREMENT => {
+                let meas = decode_csc_measurement(bytes)
+                    .map_err(|e| RuntimeError::InvalidInput(format!("CSC 0x2A5B decode: {e}")))?;
+                summary.kind = "csc".into();
+                let sample = self
+                    .csc_tracker
+                    .update(&meas, self.rider_profile.wheel_circumference_m);
+                if let Some(speed_mps) = sample.speed_mps {
+                    self.live_csc_speed_mps = Some((speed_mps, now_ms));
+                    summary.speed_mps = Some(speed_mps);
+                }
+                if let Some(cadence_rpm) = sample.cadence_rpm {
+                    self.live_csc_cadence = Some((cadence_rpm, now_ms));
+                    summary.cadence_rpm = Some(cadence_rpm);
+                }
+            }
+            UUID_HEALTH_THERMOMETER_MEASUREMENT => {
+                let temp_c = decode_health_thermometer(bytes)
+                    .map_err(|e| RuntimeError::InvalidInput(format!("HTS 0x2A1C decode: {e}")))?;
+                summary.kind = "core_temp".into();
+                if temp_c.is_finite() {
+                    self.live_core_temp = Some((temp_c, now_ms));
+                    summary.core_temp_celsius = Some(temp_c);
+                }
+            }
+            UUID_TACX_FEC_RX_NOTIFY => {
+                if bytes.len() != 13 {
+                    return Err(RuntimeError::InvalidInput(format!(
+                        "FE-C frame must be 13 bytes, got {}",
+                        bytes.len()
+                    )));
+                }
+                if bytes[0] != 0xA4 || bytes[1] != 0x09 {
+                    return Err(RuntimeError::InvalidInput(format!(
+                        "unexpected FE-C header [0x{:02X}, 0x{:02X}]",
+                        bytes[0], bytes[1]
+                    )));
+                }
+                let expected_chk = bytes[..12].iter().fold(0u8, |acc, &b| acc ^ b);
+                if expected_chk != bytes[12] {
+                    return Err(RuntimeError::InvalidInput(format!(
+                        "FE-C checksum mismatch: expected 0x{expected_chk:02X}, got 0x{:02X}",
+                        bytes[12]
+                    )));
+                }
+                summary.kind = "tacx_fec_data".into();
+                let page = &bytes[4..12];
+                // ANT+ FE-C Specific Trainer Data page (0x19).
+                if page[0] == 0x19 {
+                    if page[2] != 0xFF {
+                        let cad = f64::from(page[2]);
+                        self.live_trainer_cadence = Some((cad, now_ms));
+                        summary.cadence_rpm = Some(cad);
+                    }
+                    let raw_power = u16::from(page[5]) | (u16::from(page[6] & 0x0F) << 8);
+                    if raw_power != 0x0FFF {
+                        let watts = f64::from(raw_power);
+                        self.live_trainer_power = Some((watts, now_ms));
+                        summary.power_watts = Some(watts);
+                    }
+                }
+            }
+            other => {
+                return Err(RuntimeError::InvalidInput(format!(
+                    "unsupported BLE characteristic UUID: {other}"
+                )));
+            }
+        }
+
+        Ok(summary)
+    }
+
+    /// Advances the session using fused live BLE sensor streams, expiring stale
+    /// values older than [`STALE_SENSOR_MS`] relative to `now_ms`.
+    pub fn step_live_hardware(&mut self, dt_seconds: f64, now_ms: i64) -> TickOutput {
+        let is_fresh = |ts: i64| (-1_000..=STALE_SENSOR_MS).contains(&now_ms.saturating_sub(ts));
+        let fresh_f64 = |entry: Option<(f64, i64)>| -> Option<f64> {
+            entry.and_then(|(val, ts)| is_fresh(ts).then_some(val))
+        };
+        let fresh_u8 = |entry: Option<(u8, i64)>| -> Option<u8> {
+            entry.and_then(|(val, ts)| is_fresh(ts).then_some(val))
+        };
+
+        let fresh_ext_power = fresh_f64(self.live_ext_power);
+        let fused = fuse_telemetry(
+            fresh_f64(self.live_trainer_power),
+            fresh_f64(self.live_trainer_cadence),
+            fresh_f64(self.live_trainer_speed_kmh),
+            fresh_ext_power,
+            fresh_f64(self.live_ext_cadence).or_else(|| fresh_f64(self.live_csc_cadence)),
+            fresh_f64(self.live_csc_speed_mps),
+            self.trainer_connector.virtual_power_curve.as_ref(),
+            self.power_match_enabled,
+        );
+
+        let hr_bpm = fresh_u8(self.live_hr_bpm).or_else(|| fresh_u8(self.live_trainer_hr));
+        let core_temp = fresh_f64(self.live_core_temp);
+
+        let dt = if dt_seconds.is_finite() && dt_seconds >= 0.0 {
+            dt_seconds.min(MAX_PHYSICS_DT_SECONDS)
+        } else {
+            0.0
+        };
+
+        // Keep tick() on its own continuous clock while passing sensor freshness
+        // evaluated strictly against the caller's `now_ms`.
+        self.live_ext_power_for_tick = fresh_ext_power;
+        let out = self.tick(TickInput {
+            dt_seconds: dt,
+            rider_power_watts: fused.power_watts.unwrap_or(0.0),
+            cadence_rpm: fused.cadence_rpm,
+            heart_rate_bpm: hr_bpm,
+            core_temp_celsius: core_temp,
+            skin_temp_celsius: None,
+            heat_strain_index: None,
+        });
+        self.live_ext_power_for_tick = None;
+        out
+    }
+
+    /// Polls at most one FTMS Control Point frame (enforcing single-in-flight
+    /// serialization) or drains queued Tacx FE-C / Wahoo legacy frames.
+    pub fn poll_outbound_gatt_writes(&mut self, now_ms: i64) -> Vec<OutboundGattWrite> {
+        if let Some(timed_out_op) = self.ftms_queue.poll_timeout(now_ms) {
+            self.in_flight_ftms_write = None;
+            self.record_event(format!("FTMS timeout op=0x{timed_out_op:02X}"));
+        }
+
+        if self.trainer_connector.active_protocol == TrainerProtocol::Ftms {
+            if let Some(frame) = self.ftms_queue.poll_next_write_at(now_ms) {
+                let Some(opcode) = frame.first().copied() else {
+                    return Vec::new();
+                };
+                let write_id = self.alloc_write_id();
+                let summary = format_ftms_summary(&frame);
+                self.in_flight_ftms_write = Some((write_id, opcode, summary.clone()));
+                return vec![OutboundGattWrite {
+                    write_id,
+                    service_uuid: UUID_FTMS_SERVICE.into(),
+                    characteristic_uuid: UUID_FTMS_CONTROL_POINT.into(),
+                    bytes: frame,
+                    with_response: true,
+                    summary,
+                }];
+            }
+            return Vec::new();
+        }
+
+        self.pending_non_ftms_writes.drain(..).collect()
+    }
+
+    /// Reports the OS BLE write completion status for an outbound GATT frame.
+    pub fn report_gatt_write_result(
+        &mut self,
+        characteristic_uuid: &str,
+        ok: bool,
+        error: Option<String>,
+    ) {
+        self.report_gatt_write_result_for_write(characteristic_uuid, ok, error, None);
+    }
+
+    /// Reports OS BLE write completion status, ignoring stale callbacks whose
+    /// `write_id` no longer matches the currently in-flight FTMS operation.
+    pub fn report_gatt_write_result_for_write(
+        &mut self,
+        characteristic_uuid: &str,
+        ok: bool,
+        error: Option<String>,
+        write_id: Option<u64>,
+    ) {
+        let uuid = normalize_ble_uuid(characteristic_uuid);
+        if uuid == UUID_FTMS_CONTROL_POINT {
+            if let Some((in_flight_id, _, _)) = &self.in_flight_ftms_write {
+                if let Some(cb_id) = write_id {
+                    if cb_id != *in_flight_id {
+                        return;
+                    }
+                }
+            } else {
+                // Indication or timeout already settled the op; ignore stale write callback.
+                if write_id.is_some() {
+                    return;
+                }
+                if !ok {
+                    if let Some(opcode) = self.ftms_queue.in_flight_opcode() {
+                        self.ftms_queue.on_write_failed(opcode);
+                        let msg = error.unwrap_or_else(|| "write failed".into());
+                        let err = ProtocolError::Transport(msg.clone());
+                        self.trainer_connector.record_write_attempt(
+                            format!("FTMS write op=0x{opcode:02X}"),
+                            Err(&err),
+                            Some(self.ftms_queue.has_control()),
+                        );
+                        self.record_event(format!("FTMS write failed op=0x{opcode:02X}: {msg}"));
+                    }
+                }
+                return;
+            }
+            if let Some((_, opcode, summary)) = self.in_flight_ftms_write.take() {
+                if ok {
+                    self.trainer_connector.record_write_attempt(
+                        summary,
+                        Ok(()),
+                        Some(self.ftms_queue.has_control()),
+                    );
+                } else {
+                    self.ftms_queue.on_write_failed(opcode);
+                    let err =
+                        ProtocolError::Transport(error.unwrap_or_else(|| "write failed".into()));
+                    self.trainer_connector.record_write_attempt(
+                        summary,
+                        Err(&err),
+                        Some(self.ftms_queue.has_control()),
+                    );
+                    self.record_event(format!("FTMS write failed op=0x{opcode:02X}"));
+                }
+            }
+        } else if !ok {
+            let msg = error.unwrap_or_else(|| "write failed".into());
+            let err = ProtocolError::Transport(msg.clone());
+            self.trainer_connector.record_write_attempt(
+                format!("GATT write failed ({uuid})"),
+                Err(&err),
+                None,
+            );
+            self.record_event(format!("GATT write failed: {msg}"));
+        }
     }
 
     /// Updates user quirk overrides on the active trainer connector and syncs
@@ -271,6 +783,8 @@ impl SessionEngine {
             .apply_overrides(&self.trainer_overrides);
         if self.trainer_connector.active_protocol != prev_protocol {
             self.ftms_queue = FtmsControlQueue::new();
+            self.in_flight_ftms_write = None;
+            self.pending_non_ftms_writes.clear();
             self.trainer_gate.reset();
         }
         self.trainer_gate.min_period_ms = self.trainer_connector.profile.min_command_period_ms;
@@ -547,10 +1061,24 @@ impl SessionEngine {
 
         if let Some(erg_w) = erg_target_watts {
             if !self.last_mode_was_erg {
+                self.power_match.reset();
                 self.record_event("mode switch: SIM -> ERG".into());
             }
             self.trainer_gate.reset();
-            let rounded_w = self.trainer_connector.apply_power_quirks(erg_w).round() as u16;
+            let matched_erg_w = if self.power_match_enabled {
+                if let Some(ext_w) = self.live_ext_power_for_tick {
+                    self.power_match.update(erg_w, ext_w, dt)
+                } else {
+                    self.power_match.reset();
+                    erg_w
+                }
+            } else {
+                erg_w
+            };
+            let rounded_w = self
+                .trainer_connector
+                .apply_power_quirks(matched_erg_w)
+                .round() as u16;
             let should_send_erg = match (self.last_erg_sent_watts, self.last_erg_sent_ms) {
                 (Some(prev_w), Some(prev_ms)) if self.last_mode_was_erg => {
                     rounded_w.abs_diff(prev_w) >= 1
@@ -573,21 +1101,35 @@ impl SessionEngine {
                         commands.push(ActuatorCommand::SetErgPower {
                             power_watts: rounded_w,
                         });
-                        self.trainer_connector.record_write_attempt(
-                            format!("FE-C Page 49 ERG {rounded_w}W"),
-                            Ok(()),
-                            None,
-                        );
+                        let summary = format!("FE-C Page 49 ERG {rounded_w}W");
+                        let write_id = self.alloc_write_id();
+                        self.enqueue_non_ftms_write(OutboundGattWrite {
+                            write_id,
+                            service_uuid: UUID_TACX_FEC_SERVICE.into(),
+                            characteristic_uuid: UUID_TACX_FEC_TX_WRITE.into(),
+                            bytes: encode_fec_page49_target_power(f64::from(rounded_w)),
+                            with_response: false,
+                            summary: summary.clone(),
+                        });
+                        self.trainer_connector
+                            .record_write_attempt(summary, Ok(()), None);
                     }
                     TrainerProtocol::WahooLegacy => {
                         commands.push(ActuatorCommand::SetErgPower {
                             power_watts: rounded_w,
                         });
-                        self.trainer_connector.record_write_attempt(
-                            format!("Wahoo 0x42 ERG {rounded_w}W"),
-                            Ok(()),
-                            None,
-                        );
+                        let summary = format!("Wahoo 0x42 ERG {rounded_w}W");
+                        let write_id = self.alloc_write_id();
+                        self.enqueue_non_ftms_write(OutboundGattWrite {
+                            write_id,
+                            service_uuid: UUID_CYCLING_POWER_SERVICE.into(),
+                            characteristic_uuid: UUID_WAHOO_LEGACY_CONTROL.into(),
+                            bytes: encode_wahoo_set_erg_power(f64::from(rounded_w)),
+                            with_response: true,
+                            summary: summary.clone(),
+                        });
+                        self.trainer_connector
+                            .record_write_attempt(summary, Ok(()), None);
                     }
                     TrainerProtocol::VirtualPowerReadOnly => {
                         self.trainer_connector
@@ -632,11 +1174,21 @@ impl SessionEngine {
                             rolling_resistance_crr: self.rider_profile.rolling_resistance_crr,
                             aero_drag_cw_kg_per_m: cw_kg_m,
                         });
-                        self.trainer_connector.record_write_attempt(
-                            format!("FE-C Page 51 SIM {effective_grade:.2}%"),
-                            Ok(()),
-                            None,
-                        );
+                        let summary = format!("FE-C Page 51 SIM {effective_grade:.2}%");
+                        let write_id = self.alloc_write_id();
+                        self.enqueue_non_ftms_write(OutboundGattWrite {
+                            write_id,
+                            service_uuid: UUID_TACX_FEC_SERVICE.into(),
+                            characteristic_uuid: UUID_TACX_FEC_TX_WRITE.into(),
+                            bytes: encode_fec_page51_track_resistance(
+                                effective_grade,
+                                self.rider_profile.rolling_resistance_crr,
+                            ),
+                            with_response: false,
+                            summary: summary.clone(),
+                        });
+                        self.trainer_connector
+                            .record_write_attempt(summary, Ok(()), None);
                     }
                     TrainerProtocol::WahooLegacy => {
                         commands.push(ActuatorCommand::SetSimulation {
@@ -645,11 +1197,18 @@ impl SessionEngine {
                             rolling_resistance_crr: self.rider_profile.rolling_resistance_crr,
                             aero_drag_cw_kg_per_m: cw_kg_m,
                         });
-                        self.trainer_connector.record_write_attempt(
-                            format!("Wahoo 0x46 SIM {effective_grade:.2}%"),
-                            Ok(()),
-                            None,
-                        );
+                        let summary = format!("Wahoo 0x46 SIM {effective_grade:.2}%");
+                        let write_id = self.alloc_write_id();
+                        self.enqueue_non_ftms_write(OutboundGattWrite {
+                            write_id,
+                            service_uuid: UUID_CYCLING_POWER_SERVICE.into(),
+                            characteristic_uuid: UUID_WAHOO_LEGACY_CONTROL.into(),
+                            bytes: encode_wahoo_set_sim_grade(effective_grade),
+                            with_response: true,
+                            summary: summary.clone(),
+                        });
+                        self.trainer_connector
+                            .record_write_attempt(summary, Ok(()), None);
                     }
                     TrainerProtocol::VirtualPowerReadOnly => {
                         self.trainer_connector
@@ -978,6 +1537,31 @@ impl SessionEngine {
     pub fn export_gpx(&self) -> Result<String, RuntimeError> {
         let ride = self.build_recorded_ride()?;
         Ok(encode_gpx_str(&ride)?)
+    }
+}
+
+fn normalize_ble_uuid(raw: &str) -> String {
+    let trimmed = raw
+        .trim()
+        .trim_start_matches('{')
+        .trim_end_matches('}')
+        .to_ascii_lowercase();
+    let cleaned = trimmed.strip_prefix("0x").unwrap_or(&trimmed);
+    if cleaned.len() == 4 && cleaned.bytes().all(|b| b.is_ascii_hexdigit()) {
+        format!("0000{cleaned}-0000-1000-8000-00805f9b34fb")
+    } else if cleaned.len() == 8 && cleaned.bytes().all(|b| b.is_ascii_hexdigit()) {
+        format!("{cleaned}-0000-1000-8000-00805f9b34fb")
+    } else if cleaned.len() == 32 && cleaned.bytes().all(|b| b.is_ascii_hexdigit()) {
+        format!(
+            "{}-{}-{}-{}-{}",
+            &cleaned[0..8],
+            &cleaned[8..12],
+            &cleaned[12..16],
+            &cleaned[16..20],
+            &cleaned[20..32]
+        )
+    } else {
+        cleaned.to_string()
     }
 }
 

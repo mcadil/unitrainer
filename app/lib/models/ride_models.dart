@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 /// Smoothing / S-curve feel preset shared with the Rust route and grade engines.
 enum SmoothnessPreset {
@@ -1198,4 +1199,73 @@ class QuirkOverridesInput {
         if (supportsNegativeGrade != null)
           'supports_negative_grade': supportsNegativeGrade,
       };
+}
+
+/// Encoded outbound GATT frame polled from Rust for live BLE dispatch.
+class OutboundGattWriteModel {
+  const OutboundGattWriteModel({
+    this.writeId = 0,
+    required this.serviceUuid,
+    required this.characteristicUuid,
+    required this.bytes,
+    required this.withResponse,
+    required this.summary,
+  });
+
+  final int writeId;
+  final String serviceUuid;
+  final String characteristicUuid;
+  final Uint8List bytes;
+  final bool withResponse;
+  final String summary;
+
+  factory OutboundGattWriteModel.fromJson(Map<String, dynamic> json) {
+    final rawBytes = (json['bytes'] as List<dynamic>? ?? const [])
+        .map((e) => (e as num).toInt() & 0xFF)
+        .toList(growable: false);
+    return OutboundGattWriteModel(
+      writeId: (json['write_id'] as num?)?.toInt() ?? 0,
+      serviceUuid: json['service_uuid'] as String,
+      characteristicUuid: json['characteristic_uuid'] as String,
+      bytes: Uint8List.fromList(rawBytes),
+      withResponse: json['with_response'] as bool? ?? true,
+      summary: json['summary'] as String? ?? '',
+    );
+  }
+}
+
+/// Summary returned after Rust decodes an inbound raw BLE notification packet.
+class BlePacketSummaryModel {
+  const BlePacketSummaryModel({
+    required this.characteristicUuid,
+    required this.kind,
+    this.powerWatts,
+    this.cadenceRpm,
+    this.speedMps,
+    this.heartRateBpm,
+    this.coreTempCelsius,
+    this.ftmsHasControl,
+  });
+
+  final String characteristicUuid;
+  final String kind;
+  final double? powerWatts;
+  final double? cadenceRpm;
+  final double? speedMps;
+  final int? heartRateBpm;
+  final double? coreTempCelsius;
+  final bool? ftmsHasControl;
+
+  factory BlePacketSummaryModel.fromJson(Map<String, dynamic> json) {
+    return BlePacketSummaryModel(
+      characteristicUuid: json['characteristic_uuid'] as String,
+      kind: json['kind'] as String? ?? 'unknown',
+      powerWatts: (json['power_watts'] as num?)?.toDouble(),
+      cadenceRpm: (json['cadence_rpm'] as num?)?.toDouble(),
+      speedMps: (json['speed_mps'] as num?)?.toDouble(),
+      heartRateBpm: (json['heart_rate_bpm'] as num?)?.toInt(),
+      coreTempCelsius: (json['core_temp_celsius'] as num?)?.toDouble(),
+      ftmsHasControl: json['ftms_has_control'] as bool?,
+    );
+  }
 }

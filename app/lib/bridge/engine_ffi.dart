@@ -465,6 +465,72 @@ class UniTrainerEngine {
     return ConnectorDebugInfoModel.fromJson(data);
   }
 
+  /// Decodes a raw BLE notification frame inside Rust and updates live sensor
+  /// state or the FTMS control-point state machine.
+  BlePacketSummaryModel ingestBleNotification({
+    required String characteristicUuid,
+    required List<int> bytes,
+    int? nowMs,
+    bool fromTrainer = false,
+  }) {
+    final data = executeCommand({
+      'cmd': 'ingest_ble_notification',
+      'characteristic_uuid': characteristicUuid,
+      'bytes': bytes,
+      'now_ms': nowMs ?? DateTime.now().millisecondsSinceEpoch,
+      'from_trainer': fromTrainer,
+    }) as Map<String, dynamic>;
+    return BlePacketSummaryModel.fromJson(data);
+  }
+
+  /// Advances the session using fused live BLE sensor streams.
+  TickSnapshot stepLiveHardware({
+    required double dtSeconds,
+    int? nowMs,
+  }) {
+    final data = executeCommand({
+      'cmd': 'step_live_hardware',
+      'dt_seconds': dtSeconds,
+      'now_ms': nowMs ?? DateTime.now().millisecondsSinceEpoch,
+    }) as Map<String, dynamic>;
+    return TickSnapshot.fromJson(data);
+  }
+
+  /// Polls encoded outbound GATT writes ready to dispatch over BLE.
+  List<OutboundGattWriteModel> pollOutboundGattWrites({int? nowMs}) {
+    final data = executeCommand({
+      'cmd': 'poll_outbound_gatt_writes',
+      'now_ms': nowMs ?? DateTime.now().millisecondsSinceEpoch,
+    }) as List<dynamic>;
+    return data
+        .map((e) => OutboundGattWriteModel.fromJson(e as Map<String, dynamic>))
+        .toList(growable: false);
+  }
+
+  /// Reports OS BLE write completion/failure so Rust can update counters or roll back FTMS.
+  void reportGattWriteResult({
+    required String characteristicUuid,
+    required bool ok,
+    String? error,
+    int? writeId,
+  }) {
+    executeCommand({
+      'cmd': 'report_gatt_write_result',
+      'characteristic_uuid': characteristicUuid,
+      'ok': ok,
+      'error': error,
+      'write_id': ?writeId,
+    });
+  }
+
+  /// Enables or disables Rust anti-windup PowerMatch control during ERG mode.
+  void setPowerMatchEnabled(bool enabled) {
+    executeCommand({
+      'cmd': 'set_power_match_enabled',
+      'enabled': enabled,
+    });
+  }
+
   /// Exports the recorded ride as raw Garmin FIT 2.0 binary bytes.
   /// Returns `null` if no telemetry samples have been recorded yet.
   Uint8List? exportFit() {

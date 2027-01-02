@@ -328,4 +328,116 @@ void main() {
       isNull,
     );
   });
+
+  test(
+    'ingests live BLE notifications, steps live hardware, handles FTMS control handshake and PowerMatch',
+    () {
+      const ftmsService = '00001826-0000-1000-8000-00805f9b34fb';
+      const ftmsControlPoint = '00002ad9-0000-1000-8000-00805f9b34fb';
+      const indoorBikeData = '00002ad2-0000-1000-8000-00805f9b34fb';
+      const heartRate = '00002a37-0000-1000-8000-00805f9b34fb';
+      const now = 20000;
+
+      // 0x2AD2: speed (30.00 km/h) + cadence (90.0 rpm) + power (245 W) + HR (140 bpm).
+      final ibdSum = engine.ingestBleNotification(
+        characteristicUuid: indoorBikeData,
+        bytes: [
+          0x44, 0x02, // flags: bit 2 | bit 6 | bit 9
+          0xB8, 0x0B, // 3000 -> 30.00 km/h
+          0xB4, 0x00, // 180 -> 90.0 rpm
+          0xF5, 0x00, // 245 W
+          140, // HR 140 bpm
+        ],
+        nowMs: now,
+      );
+      expect(ibdSum.kind, 'ftms_indoor_bike_data');
+      expect(ibdSum.powerWatts, 245.0);
+      expect(ibdSum.cadenceRpm, 90.0);
+      expect(ibdSum.heartRateBpm, 140);
+
+      // Dedicated HRS 0x2A37 (156 bpm) overrides embedded FTMS HR.
+      final hrSum = engine.ingestBleNotification(
+        characteristicUuid: heartRate,
+        bytes: [0x00, 156],
+        nowMs: now,
+      );
+      expect(hrSum.heartRateBpm, 156);
+
+      final tick = engine.stepLiveHardware(dtSeconds: 1.0, nowMs: now);
+      expect(tick.sample.powerWatts, closeTo(245.0, 1e-6));
+      expect(tick.sample.cadenceRpm, 90.0);
+      expect(tick.sample.heartRateBpm, 156);
+
+      // First outbound write is FTMS Request Control (0x00).
+      final w1 = engine.pollOutboundGattWrites(nowMs: now);
+      expect(w1.length, 1);
+      expect(w1.first.serviceUuid, ftmsService);
+      expect(w1.first.characteristicUuid, ftmsControlPoint);
+      expect(w1.first.bytes, [0x00]);
+      expect(w1.first.withResponse, isTrue);
+
+      // Failed write rolls back so 0x00 is retried.
+      expect(w1.first.writeId, greaterThan(0));
+      engine.reportGattWriteResult(
+        characteristicUuid: ftmsControlPoint,
+        ok: false,
+        error: 'busy',
+        writeId: w1.first.writeId,
+      );
+      final retry = engine.pollOutboundGattWrites(nowMs: now + 100);
+      expect(retry.length, 1);
+      expect(retry.first.bytes, [0x00]);
+      expect(retry.first.writeId, greaterThan(w1.first.writeId));
+
+      // Stale callback from w1 must be ignored and must not roll back retry.
+      engine.reportGattWriteResult(
+        characteristicUuid: ftmsControlPoint,
+        ok: false,
+        error: 'stale',
+        writeId: w1.first.writeId,
+      );
+      expect(engine.pollOutboundGattWrites(nowMs: now + 120), isEmpty);
+
+      // Indication [0x80, 0x00, 0x01] arriving before OS write callback settles op -> queues 0x11 SIM.
+      final ind = engine.ingestBleNotification(
+        characteristicUuid: ftmsControlPoint,
+        bytes: [0x80, 0x00, 0x01],
+        nowMs: now + 150,
+      );
+      expect(ind.ftmsHasControl, isTrue);
+
+      final w2 = engine.pollOutboundGattWrites(nowMs: now + 200);
+      expect(w2.length, 1);
+      expect(w2.first.bytes.first, 0x11);
+
+      // Late failure for retry must not roll back w2.
+      engine.reportGattWriteResult(
+        characteristicUuid: ftmsControlPoint,
+        ok: false,
+        error: 'late',
+        writeId: retry.first.writeId,
+      );
+      expect(engine.pollOutboundGattWrites(nowMs: now + 210), isEmpty);
+
+      // Trainer CPS notification routed via fromTrainer=true still updates power.
+      final trainerCps = engine.ingestBleNotification(
+        characteristicUuid: '2a63',
+        bytes: [0x00, 0x00, 0x2C, 0x01], // 300 W
+        nowMs: now + 250,
+        fromTrainer: true,
+      );
+      expect(trainerCps.powerWatts, 300.0);
+      final afterCps = engine.stepLiveHardware(dtSeconds: 1.0, nowMs: now + 250);
+      expect(afterCps.sample.powerWatts, closeTo(300.0, 1e-6));
+
+      // PowerMatch toggle is preserved across resetSession().
+      engine.setPowerMatchEnabled(true);
+      engine.resetSession();
+      final debug = engine.getDebugInfo();
+      expect(
+        debug.recentEvents.any((e) => e.contains('power match: ON')),
+        isTrue,
+      );
+    },
+  );
 }
