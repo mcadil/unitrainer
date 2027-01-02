@@ -398,7 +398,7 @@
 
   "settingsTrainerCardTitle": "Smart Trainer Connection",
   "settingsSimOnlyBadge": "Simulation",
-  "settingsTrainerBleNote": "Universal connector (FTMS, Tacx FE-C, Wahoo legacy, virtual power). Live BLE hardware scanning arrives in M2; select any trainer profile below to test negotiation and custom quirks now.",
+  "settingsTrainerBleNote": "Universal connector (FTMS, Tacx FE-C, Wahoo legacy, virtual power). Pair a real trainer above for live BLE control, or pick a profile below for simulator testing and custom quirk overrides.",
   "settingsActiveProtocol": "Active Protocol",
   "settingsTrainerProfile": "Trainer Model / Profile",
   "btnConnectTrainer": "Connect Trainer",
@@ -411,7 +411,7 @@
   "btnResetOverrides": "Reset Defaults",
 
   "settingsSensorsCardTitle": "Sensors & Accessories",
-  "settingsSensorsBleNote": "UI preview only in this alpha — toggles do not control real BLE hardware or suppress simulated telemetry yet. Live BLE scanning and PowerMatch arrive in M2.",
+  "settingsSensorsBleNote": "Connected BLE sensors appear below as Live. PowerMatch is wired directly to the Rust ERG control loop; accessory toggles without live hardware remain simulator preview.",
   "sensorHrTitle": "Heart Rate Monitor",
   "sensorHrSubtitle": "BLE HRS (0x180D)",
   "sensorPmTitle": "External Power Meter",
@@ -428,8 +428,40 @@
   "sensorFanSubtitle": "Wahoo Headwind / Elite Aria / MQTT-ESPHome",
   "sensorStatusConnected": "Simulated (UI preview)",
   "sensorStatusDisconnected": "Disconnected",
+  "sensorStatusLiveConnected": "Live BLE ({deviceName})",
+  "@sensorStatusLiveConnected": {
+    "placeholders": {
+      "deviceName": { "type": "String" }
+    }
+  },
   "tooltipShiftDown": "Shift down",
   "tooltipShiftUp": "Shift up",
   "rideModeLiveBle": "LIVE BLE",
-  "rideModeSimulator": "SIM"
+  "rideModeSimulator": "SIM",
+  "settingsBleCardTitle": "Bluetooth Devices (Live BLE)",
+  "settingsLiveBadge": "Live BLE",
+  "btnScanBle": "Scan Devices",
+  "btnStopScan": "Stop Scan",
+  "btnConnect": "Connect",
+  "btnDisconnect": "Disconnect",
+  "bleStatusReady": "Ready",
+  "bleStatusScanning": "Scanning...",
+  "bleStatusOff": "Bluetooth Off",
+  "bleStatusPermissionDenied": "Permission Denied",
+  "bleStatusUnsupported": "Unavailable",
+  "bleStatusError": "Bluetooth Error",
+  "settingsBleAutoReconnect": "Auto-reconnect dropped devices",
+  "settingsBleShowAll": "Show all BLE devices",
+  "settingsBleEmptyHint": "Tap Scan Devices to discover nearby smart trainers, heart-rate monitors, power meters, speed/cadence, or CORE sensors.",
+  "settingsBleReconnecting": "Reconnecting ({attempt})...",
+  "@settingsBleReconnecting": {
+    "placeholders": {
+      "attempt": { "type": "int" }
+    }
+  },
+  "bleRoleTrainer": "Trainer",
+  "bleRoleHr": "HR",
+  "bleRolePower": "Power",
+  "bleRoleCsc": "CSC",
+  "bleRoleCore": "CORE"
 }

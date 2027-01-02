@@ -1,5 +1,7 @@
 import 'package:unitrainer_app/bridge/engine_ffi.dart';
 import 'package:unitrainer_app/features/workouts/workout_builder_screen.dart';
+import 'package:unitrainer_app/hardware/ble_transport.dart';
+import 'package:unitrainer_app/hardware/ble_uuids.dart';
 import 'package:unitrainer_app/l10n/l10n.dart';
 import 'package:unitrainer_app/main.dart';
 import 'package:unitrainer_app/models/ride_models.dart';
@@ -101,10 +103,11 @@ Future<void> _pumpAppAcrossAllTabs(
   expect(find.text('GPX 1.1 Verification'), findsOneWidget);
   expect(find.textContaining('<power>: yes'), findsOneWidget);
 
-  // Navigate to Settings tab and verify all 3 cards render cleanly.
+  // Navigate to Settings tab and verify all 4 cards render cleanly.
   await tester.tap(find.text('Settings'));
   await tester.pumpAndSettle();
   expect(find.byKey(const Key('settings_rider_card')), findsOneWidget);
+  expect(find.byKey(const Key('settings_ble_card')), findsOneWidget);
   expect(find.byKey(const Key('settings_trainer_card')), findsOneWidget);
   expect(find.byKey(const Key('settings_sensors_card')), findsOneWidget);
 
@@ -449,10 +452,18 @@ void main() {
       tester.widget<SwitchListTile>(find.byKey(const Key('sensor_powermatch_switch'))).value,
       isTrue,
     );
+    expect(
+      engine.getDebugInfo().recentEvents.any((e) => e.contains('power match: ON')),
+      isTrue,
+    );
     await tester.ensureVisible(find.byKey(const Key('sensor_pm_switch')));
     await tester.tap(find.byKey(const Key('sensor_pm_switch')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('sensor_powermatch_switch')), findsNothing);
+    expect(
+      engine.getDebugInfo().recentEvents.any((e) => e.contains('power match: OFF')),
+      isTrue,
+    );
     await tester.tap(find.byKey(const Key('sensor_pm_switch')));
     await tester.pumpAndSettle();
     expect(
@@ -473,6 +484,144 @@ void main() {
     tester,
   ) async {
     await verifySettingsScreen(tester, viewportSize: const Size(390, 844));
+  });
+
+  Future<void> verifyLiveBleEndToEnd(
+    WidgetTester tester, {
+    required Size viewportSize,
+    required Locale locale,
+  }) async {
+    final engine = UniTrainerEngine.open(libraryPath: _resolveLibraryPath());
+    addTearDown(engine.dispose);
+    final ble = FakeBleTransport(
+      advertisedDevices: const [
+        BleScanDevice(
+          deviceId: 'trainer-1',
+          name: 'Wahoo KICKR CORE',
+          rssi: -52,
+          serviceUuids: [BleUuids.ftmsService],
+          roles: {BleDeviceRole.smartTrainer},
+        ),
+        BleScanDevice(
+          deviceId: 'hr-1',
+          name: 'Polar H10',
+          rssi: -60,
+          serviceUuids: [BleUuids.heartRateService],
+          roles: {BleDeviceRole.heartRate},
+        ),
+      ],
+      servicesByDevice: {
+        'trainer-1': const [
+          BleServiceInfo(
+            uuid: BleUuids.ftmsService,
+            characteristicUuids: [
+              BleUuids.indoorBikeData,
+              BleUuids.ftmsControlPoint,
+              BleUuids.ftmsStatus,
+            ],
+          ),
+        ],
+        'hr-1': const [
+          BleServiceInfo(
+            uuid: BleUuids.heartRateService,
+            characteristicUuids: [BleUuids.heartRateMeasurement],
+          ),
+        ],
+      },
+    );
+    addTearDown(ble.dispose);
+
+    tester.view.physicalSize = viewportSize;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(
+      UniTrainerApp(
+        engine: engine,
+        locale: locale,
+        bleTransport: ble,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final isCs = locale.languageCode == 'cs';
+    await tester.tap(find.text(isCs ? 'Nastavení' : 'Settings'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(const Key('settings_ble_scan_btn')));
+    await tester.tap(find.byKey(const Key('settings_ble_scan_btn')));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(const Key('ble_connect_trainer-1')));
+    await tester.tap(find.byKey(const Key('ble_connect_trainer-1')));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(const Key('ble_connect_hr-1')));
+    await tester.tap(find.byKey(const Key('ble_connect_hr-1')));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Polar H10'), findsWidgets);
+    expect(find.text(isCs ? 'Živé BLE' : 'Live BLE'), findsWidgets);
+
+    // Emit live FTMS Indoor Bike Data (230 W, 90 rpm, 28 km/h) and HRS (152 bpm).
+    ble.emitNotification('trainer-1', BleUuids.indoorBikeData, [
+      0x44, 0x00,
+      0xF0, 0x0A,
+      0xB4, 0x00,
+      0xE6, 0x00,
+    ]);
+    ble.emitNotification('hr-1', BleUuids.heartRateMeasurement, [0x00, 152]);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(isCs ? 'Jízda' : 'Ride'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('ride_mode_chip')), findsOneWidget);
+    expect(find.text(isCs ? 'ŽIVÉ BLE' : 'LIVE BLE'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('ride_step_btn')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('230'), findsOneWidget);
+    expect(find.text('152'), findsOneWidget);
+
+    // Disconnect both live peripherals and verify Ride HUD reverts to SIM.
+    await tester.tap(find.text(isCs ? 'Nastavení' : 'Settings'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('ble_disconnect_trainer-1')));
+    await tester.tap(find.byKey(const Key('ble_disconnect_trainer-1')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('ble_disconnect_hr-1')));
+    await tester.tap(find.byKey(const Key('ble_disconnect_hr-1')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(isCs ? 'Jízda' : 'Ride'));
+    await tester.pumpAndSettle();
+    expect(find.text('SIM'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  }
+
+  testWidgets('Live BLE scan, connect, and Ride HUD work on desktop (1280x800, EN)', (
+    tester,
+  ) async {
+    await verifyLiveBleEndToEnd(
+      tester,
+      viewportSize: const Size(1280, 800),
+      locale: const Locale('en'),
+    );
+  });
+
+  testWidgets('Live BLE scan, connect, and Ride HUD work on mobile (390x844, CS)', (
+    tester,
+  ) async {
+    await verifyLiveBleEndToEnd(
+      tester,
+      viewportSize: const Size(390, 844),
+      locale: const Locale('cs'),
+    );
   });
 
   testWidgets('RoutesScreen preset re-conditions route loaded from RideScreen', (

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../hardware/ble_uuids.dart';
 import '../models/ride_models.dart';
 import 'generated/app_localizations.dart';
 
@@ -85,6 +86,23 @@ extension RidingPositionPresetL10n on RidingPositionPreset {
         return l10n.posDrops;
       case RidingPositionPreset.aero:
         return l10n.posAero;
+    }
+  }
+}
+
+extension BleDeviceRoleL10n on BleDeviceRole {
+  String localizedLabel(AppLocalizations l10n) {
+    switch (this) {
+      case BleDeviceRole.smartTrainer:
+        return l10n.bleRoleTrainer;
+      case BleDeviceRole.heartRate:
+        return l10n.bleRoleHr;
+      case BleDeviceRole.powerMeter:
+        return l10n.bleRolePower;
+      case BleDeviceRole.cadenceSpeed:
+        return l10n.bleRoleCsc;
+      case BleDeviceRole.coreTemp:
+        return l10n.bleRoleCore;
     }
   }
 }

@@ -647,8 +647,6 @@ class BleHardwareController extends ChangeNotifier {
   }) async {
     _reconnectTimers.remove(key)?.cancel();
     _reconnectAttempts.remove(key);
-    await _cancelDeviceCharSubs(key);
-    await _connSubs.remove(key)?.cancel();
     _connectedById.remove(key);
     if (_activeTrainerDeviceId == key) {
       _activeTrainerDeviceId = null;
@@ -656,6 +654,8 @@ class BleHardwareController extends ChangeNotifier {
     if (errorMessage != null) {
       _lastError = errorMessage;
     }
+    await _cancelDeviceCharSubs(key);
+    await _connSubs.remove(key)?.cancel();
   }
 
   Future<void> _handleUnexpectedDisconnect(String key) async {

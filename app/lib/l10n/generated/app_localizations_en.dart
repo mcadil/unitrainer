@@ -765,7 +765,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsTrainerBleNote =>
-      'Universal connector (FTMS, Tacx FE-C, Wahoo legacy, virtual power). Live BLE hardware scanning arrives in M2; select any trainer profile below to test negotiation and custom quirks now.';
+      'Universal connector (FTMS, Tacx FE-C, Wahoo legacy, virtual power). Pair a real trainer above for live BLE control, or pick a profile below for simulator testing and custom quirk overrides.';
 
   @override
   String get settingsActiveProtocol => 'Active Protocol';
@@ -802,7 +802,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSensorsBleNote =>
-      'UI preview only in this alpha — toggles do not control real BLE hardware or suppress simulated telemetry yet. Live BLE scanning and PowerMatch arrive in M2.';
+      'Connected BLE sensors appear below as Live. PowerMatch is wired directly to the Rust ERG control loop; accessory toggles without live hardware remain simulator preview.';
 
   @override
   String get sensorHrTitle => 'Heart Rate Monitor';
@@ -858,6 +858,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sensorStatusDisconnected => 'Disconnected';
 
   @override
+  String sensorStatusLiveConnected(String deviceName) {
+    return 'Live BLE ($deviceName)';
+  }
+
+  @override
   String get tooltipShiftDown => 'Shift down';
 
   @override
@@ -868,4 +873,70 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get rideModeSimulator => 'SIM';
+
+  @override
+  String get settingsBleCardTitle => 'Bluetooth Devices (Live BLE)';
+
+  @override
+  String get settingsLiveBadge => 'Live BLE';
+
+  @override
+  String get btnScanBle => 'Scan Devices';
+
+  @override
+  String get btnStopScan => 'Stop Scan';
+
+  @override
+  String get btnConnect => 'Connect';
+
+  @override
+  String get btnDisconnect => 'Disconnect';
+
+  @override
+  String get bleStatusReady => 'Ready';
+
+  @override
+  String get bleStatusScanning => 'Scanning...';
+
+  @override
+  String get bleStatusOff => 'Bluetooth Off';
+
+  @override
+  String get bleStatusPermissionDenied => 'Permission Denied';
+
+  @override
+  String get bleStatusUnsupported => 'Unavailable';
+
+  @override
+  String get bleStatusError => 'Bluetooth Error';
+
+  @override
+  String get settingsBleAutoReconnect => 'Auto-reconnect dropped devices';
+
+  @override
+  String get settingsBleShowAll => 'Show all BLE devices';
+
+  @override
+  String get settingsBleEmptyHint =>
+      'Tap Scan Devices to discover nearby smart trainers, heart-rate monitors, power meters, speed/cadence, or CORE sensors.';
+
+  @override
+  String settingsBleReconnecting(int attempt) {
+    return 'Reconnecting ($attempt)...';
+  }
+
+  @override
+  String get bleRoleTrainer => 'Trainer';
+
+  @override
+  String get bleRoleHr => 'HR';
+
+  @override
+  String get bleRolePower => 'Power';
+
+  @override
+  String get bleRoleCsc => 'CSC';
+
+  @override
+  String get bleRoleCore => 'CORE';
 }

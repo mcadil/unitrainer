@@ -1437,7 +1437,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsTrainerBleNote.
   ///
   /// In en, this message translates to:
-  /// **'Universal connector (FTMS, Tacx FE-C, Wahoo legacy, virtual power). Live BLE hardware scanning arrives in M2; select any trainer profile below to test negotiation and custom quirks now.'**
+  /// **'Universal connector (FTMS, Tacx FE-C, Wahoo legacy, virtual power). Pair a real trainer above for live BLE control, or pick a profile below for simulator testing and custom quirk overrides.'**
   String get settingsTrainerBleNote;
 
   /// No description provided for @settingsActiveProtocol.
@@ -1509,7 +1509,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSensorsBleNote.
   ///
   /// In en, this message translates to:
-  /// **'UI preview only in this alpha — toggles do not control real BLE hardware or suppress simulated telemetry yet. Live BLE scanning and PowerMatch arrive in M2.'**
+  /// **'Connected BLE sensors appear below as Live. PowerMatch is wired directly to the Rust ERG control loop; accessory toggles without live hardware remain simulator preview.'**
   String get settingsSensorsBleNote;
 
   /// No description provided for @sensorHrTitle.
@@ -1608,6 +1608,12 @@ abstract class AppLocalizations {
   /// **'Disconnected'**
   String get sensorStatusDisconnected;
 
+  /// No description provided for @sensorStatusLiveConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Live BLE ({deviceName})'**
+  String sensorStatusLiveConnected(String deviceName);
+
   /// No description provided for @tooltipShiftDown.
   ///
   /// In en, this message translates to:
@@ -1631,6 +1637,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'SIM'**
   String get rideModeSimulator;
+
+  /// No description provided for @settingsBleCardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth Devices (Live BLE)'**
+  String get settingsBleCardTitle;
+
+  /// No description provided for @settingsLiveBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Live BLE'**
+  String get settingsLiveBadge;
+
+  /// No description provided for @btnScanBle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan Devices'**
+  String get btnScanBle;
+
+  /// No description provided for @btnStopScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop Scan'**
+  String get btnStopScan;
+
+  /// No description provided for @btnConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get btnConnect;
+
+  /// No description provided for @btnDisconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect'**
+  String get btnDisconnect;
+
+  /// No description provided for @bleStatusReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get bleStatusReady;
+
+  /// No description provided for @bleStatusScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanning...'**
+  String get bleStatusScanning;
+
+  /// No description provided for @bleStatusOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth Off'**
+  String get bleStatusOff;
+
+  /// No description provided for @bleStatusPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Permission Denied'**
+  String get bleStatusPermissionDenied;
+
+  /// No description provided for @bleStatusUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable'**
+  String get bleStatusUnsupported;
+
+  /// No description provided for @bleStatusError.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth Error'**
+  String get bleStatusError;
+
+  /// No description provided for @settingsBleAutoReconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-reconnect dropped devices'**
+  String get settingsBleAutoReconnect;
+
+  /// No description provided for @settingsBleShowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all BLE devices'**
+  String get settingsBleShowAll;
+
+  /// No description provided for @settingsBleEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap Scan Devices to discover nearby smart trainers, heart-rate monitors, power meters, speed/cadence, or CORE sensors.'**
+  String get settingsBleEmptyHint;
+
+  /// No description provided for @settingsBleReconnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnecting ({attempt})...'**
+  String settingsBleReconnecting(int attempt);
+
+  /// No description provided for @bleRoleTrainer.
+  ///
+  /// In en, this message translates to:
+  /// **'Trainer'**
+  String get bleRoleTrainer;
+
+  /// No description provided for @bleRoleHr.
+  ///
+  /// In en, this message translates to:
+  /// **'HR'**
+  String get bleRoleHr;
+
+  /// No description provided for @bleRolePower.
+  ///
+  /// In en, this message translates to:
+  /// **'Power'**
+  String get bleRolePower;
+
+  /// No description provided for @bleRoleCsc.
+  ///
+  /// In en, this message translates to:
+  /// **'CSC'**
+  String get bleRoleCsc;
+
+  /// No description provided for @bleRoleCore.
+  ///
+  /// In en, this message translates to:
+  /// **'CORE'**
+  String get bleRoleCore;
 }
 
 class _AppLocalizationsDelegate

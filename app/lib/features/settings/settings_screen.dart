@@ -1,5 +1,10 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../../hardware/ble_hardware_controller.dart';
+import '../../hardware/ble_permissions.dart';
+import '../../hardware/ble_uuids.dart';
 import '../../l10n/l10n.dart';
 import '../../models/ride_models.dart';
 import '../../theme/app_theme.dart';
@@ -7,10 +12,10 @@ import '../../theme/app_theme.dart';
 /// Settings screen exposing:
 /// 1. Rider & Bike Profile (rider weight, bike weight, bike type, riding
 ///    position, CdA, Crr, wheel circumference, FTP, max HR) synced live to Rust.
-/// 2. Smart Trainer Connection (universal protocol negotiation across all 13
+/// 2. Bluetooth Devices (Live BLE scan, pairing, auto-reconnect).
+/// 3. Smart Trainer Connection (universal protocol negotiation across all 13
 ///    built-in quirk profiles + custom quirk overrides).
-/// 3. Sensors & Accessories (HR, external power meter + PowerMatch, CSC, CORE
-///    body temperature, smart pitch actuator, smart fan).
+/// 4. Sensors & Accessories (live BLE status + wired PowerMatch + preview toggles).
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
     super.key,
@@ -20,6 +25,7 @@ class SettingsScreen extends StatefulWidget {
     required this.quirkProfiles,
     required this.connectorInfo,
     required this.sensorConfig,
+    this.bleController,
     required this.onProfileChanged,
     required this.onBikeTypeChanged,
     required this.onRidingPositionChanged,
@@ -35,6 +41,7 @@ class SettingsScreen extends StatefulWidget {
   final List<DeviceQuirkProfileModel> quirkProfiles;
   final ConnectorDebugInfoModel? connectorInfo;
   final SensorConnectionConfig sensorConfig;
+  final BleHardwareController? bleController;
 
   final ValueChanged<RiderProfileModel> onProfileChanged;
   final ValueChanged<BikeTypePreset> onBikeTypeChanged;
@@ -106,25 +113,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            l10n.settingsHeaderTitle,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
+    final controller = widget.bleController;
+    Widget buildBody() => SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                l10n.settingsHeaderTitle,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+              ),
+              const SizedBox(height: 12),
+              _buildRiderAndBikeCard(l10n),
+              if (controller != null) ...[
+                const SizedBox(height: 12),
+                _buildBleDevicesCard(l10n, controller),
+              ],
+              const SizedBox(height: 12),
+              _buildTrainerConnectionCard(l10n, controller),
+              const SizedBox(height: 12),
+              _buildSensorsCard(l10n, controller),
+            ],
           ),
-          const SizedBox(height: 12),
-          _buildRiderAndBikeCard(l10n),
-          const SizedBox(height: 12),
-          _buildTrainerConnectionCard(l10n),
-          const SizedBox(height: 12),
-          _buildSensorsCard(l10n),
-        ],
-      ),
+        );
+
+    if (controller == null) {
+      return buildBody();
+    }
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (_, _) => buildBody(),
     );
   }
 
@@ -336,12 +356,304 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _buildTrainerConnectionCard(AppLocalizations l10n) {
+  Widget _buildBleDevicesCard(
+    AppLocalizations l10n,
+    BleHardwareController ble,
+  ) {
+    final String statusLabel;
+    final Color statusColor;
+    if (ble.isScanning) {
+      statusLabel = l10n.bleStatusScanning;
+      statusColor = AppColors.primary;
+    } else {
+      switch (ble.readiness.status) {
+        case BleReadinessStatus.ready:
+          statusLabel = l10n.bleStatusReady;
+          statusColor = AppColors.positive;
+        case BleReadinessStatus.bluetoothOff:
+          statusLabel = l10n.bleStatusOff;
+          statusColor = AppColors.power;
+        case BleReadinessStatus.permissionDenied:
+        case BleReadinessStatus.unauthorized:
+          statusLabel = l10n.bleStatusPermissionDenied;
+          statusColor = AppColors.heartRate;
+        case BleReadinessStatus.unsupported:
+          statusLabel = l10n.bleStatusUnsupported;
+          statusColor = AppColors.textSecondary;
+        case BleReadinessStatus.error:
+          statusLabel = l10n.bleStatusError;
+          statusColor = AppColors.heartRate;
+      }
+    }
+
+    final connected = ble.connectedDevices;
+    final connectedIds = connected.map((d) => d.deviceId.toLowerCase()).toSet();
+    final seenDiscovered = <String>{};
+    final discovered = ble.discoveredDevices.where((d) {
+      final normId = d.deviceId.toLowerCase();
+      if (connectedIds.contains(normId)) return false;
+      return seenDiscovered.add(normId);
+    }).toList(growable: false);
+
+    return Card(
+      key: const Key('settings_ble_card'),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.bluetooth_searching, color: AppColors.primary),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        l10n.settingsBleCardTitle,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                Chip(
+                  key: const Key('settings_ble_status_chip'),
+                  label: Text(
+                    statusLabel,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: statusColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                FilledButton.icon(
+                  key: const Key('settings_ble_scan_btn'),
+                  onPressed: () {
+                    if (ble.isScanning) {
+                      unawaited(ble.stopScan());
+                    } else {
+                      unawaited(ble.startScan());
+                    }
+                  },
+                  icon: Icon(
+                    ble.isScanning ? Icons.stop : Icons.bluetooth_searching,
+                    size: 18,
+                  ),
+                  label: Text(ble.isScanning ? l10n.btnStopScan : l10n.btnScanBle),
+                ),
+                FilterChip(
+                  key: const Key('settings_ble_show_all_chip'),
+                  label: Text(l10n.settingsBleShowAll),
+                  selected: ble.showAllDevices,
+                  onSelected: (selected) {
+                    ble.setShowAllDevices(selected);
+                    if (ble.isScanning) {
+                      unawaited(ble.startScan(includeAll: selected));
+                    }
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            SwitchListTile(
+              key: const Key('settings_ble_autoreconnect_switch'),
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: Text(
+                l10n.settingsBleAutoReconnect,
+                style: const TextStyle(fontSize: 13),
+              ),
+              value: ble.autoReconnect,
+              onChanged: ble.setAutoReconnect,
+            ),
+            if (ble.lastError != null && ble.lastError!.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppColors.heartRate.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  ble.lastError!,
+                  style: const TextStyle(fontSize: 12, color: AppColors.heartRate),
+                ),
+              ),
+            ],
+            if (connected.isEmpty && discovered.isEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                l10n.settingsBleEmptyHint,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+            if (connected.isNotEmpty) ...[
+              const Divider(height: 20),
+              for (final dev in connected)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    children: [
+                      Icon(
+                        dev.isReconnecting
+                            ? Icons.sync
+                            : Icons.bluetooth_connected,
+                        size: 18,
+                        color: dev.isReconnecting
+                            ? AppColors.power
+                            : AppColors.positive,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              dev.name,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 2,
+                              children: [
+                                if (dev.roles.isNotEmpty)
+                                  Text(
+                                    dev.roles
+                                        .map((r) => r.localizedLabel(l10n))
+                                        .join(' · '),
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                if (dev.isReconnecting)
+                                  Text(
+                                    l10n.settingsBleReconnecting(
+                                      dev.reconnectAttempt,
+                                    ),
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: AppColors.power,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton(
+                        key: Key('ble_disconnect_${dev.deviceId}'),
+                        onPressed: () =>
+                            unawaited(ble.disconnectDevice(dev.deviceId)),
+                        child: Text(l10n.btnDisconnect),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+            if (discovered.isNotEmpty) ...[
+              const Divider(height: 20),
+              for (final dev in discovered)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.bluetooth,
+                        size: 18,
+                        color: AppColors.textSecondary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              dev.name,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 2,
+                              children: [
+                                if (dev.rssi != null)
+                                  Text(
+                                    '${dev.rssi} dBm',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                if (dev.roles.isNotEmpty)
+                                  Text(
+                                    dev.roles
+                                        .map((r) => r.localizedLabel(l10n))
+                                        .join(' · '),
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton.tonal(
+                        key: Key('ble_connect_${dev.deviceId}'),
+                        onPressed: () => unawaited(ble.connectDevice(dev)),
+                        child: Text(l10n.btnConnect),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTrainerConnectionCard(
+    AppLocalizations l10n,
+    BleHardwareController? ble,
+  ) {
     final c = widget.connectorInfo;
     final profiles = widget.quirkProfiles;
     final validSelectedId = profiles.any((p) => p.id == _selectedProfileId)
         ? _selectedProfileId
         : (profiles.isNotEmpty ? profiles.first.id : null);
+    final isLiveTrainer = ble?.connectedTrainer != null;
 
     return Card(
       key: const Key('settings_trainer_card'),
@@ -381,11 +693,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   children: [
                     Chip(
                       label: Text(
-                        l10n.settingsSimOnlyBadge,
-                        style: const TextStyle(
+                        isLiveTrainer
+                            ? l10n.settingsLiveBadge
+                            : l10n.settingsSimOnlyBadge,
+                        style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.textSecondary,
+                          color: isLiveTrainer
+                              ? AppColors.positive
+                              : AppColors.textSecondary,
                         ),
                       ),
                     ),
@@ -605,8 +921,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _buildSensorsCard(AppLocalizations l10n) {
+  Widget _buildSensorsCard(
+    AppLocalizations l10n,
+    BleHardwareController? ble,
+  ) {
     final s = widget.sensorConfig;
+    final liveHr = ble?.firstConnectedForRole(BleDeviceRole.heartRate);
+    final livePm = ble?.firstConnectedForRole(BleDeviceRole.powerMeter);
+    final liveCsc = ble?.firstConnectedForRole(BleDeviceRole.cadenceSpeed);
+    final liveCore = ble?.firstConnectedForRole(BleDeviceRole.coreTemp);
+    final hasAnyLiveSensor =
+        liveHr != null || livePm != null || liveCsc != null || liveCore != null;
+    final showPowerMatch = s.externalPowerMeterConnected || livePm != null;
+
+    String statusFor(ConnectedBleDevice? liveDev, bool simEnabled) {
+      if (liveDev != null) {
+        return l10n.sensorStatusLiveConnected(liveDev.name);
+      }
+      return simEnabled
+          ? l10n.sensorStatusConnected
+          : l10n.sensorStatusDisconnected;
+    }
+
     return Card(
       key: const Key('settings_sensors_card'),
       child: Padding(
@@ -638,11 +974,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 Chip(
                   label: Text(
-                    l10n.settingsSimOnlyBadge,
-                    style: const TextStyle(
+                    hasAnyLiveSensor
+                        ? l10n.settingsLiveBadge
+                        : l10n.settingsSimOnlyBadge,
+                    style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.textSecondary,
+                      color: hasAnyLiveSensor
+                          ? AppColors.positive
+                          : AppColors.textSecondary,
                     ),
                   ),
                 ),
@@ -663,13 +1003,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
               accent: AppColors.heartRate,
               title: l10n.sensorHrTitle,
               subtitle: l10n.sensorHrSubtitle,
-              connected: s.heartRateConnected,
-              statusText: s.heartRateConnected
-                  ? l10n.sensorStatusConnected
-                  : l10n.sensorStatusDisconnected,
-              onChanged: (v) => widget.onSensorConfigChanged(
-                s.copyWith(heartRateConnected: v),
-              ),
+              connected: liveHr != null || s.heartRateConnected,
+              statusText: statusFor(liveHr, s.heartRateConnected),
+              onChanged: liveHr != null
+                  ? null
+                  : (v) => widget.onSensorConfigChanged(
+                        s.copyWith(heartRateConnected: v),
+                      ),
             ),
             _SensorTile(
               tileKey: const Key('sensor_pm_switch'),
@@ -677,18 +1017,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
               accent: AppColors.power,
               title: l10n.sensorPmTitle,
               subtitle: l10n.sensorPmSubtitle,
-              connected: s.externalPowerMeterConnected,
-              statusText: s.externalPowerMeterConnected
-                  ? l10n.sensorStatusConnected
-                  : l10n.sensorStatusDisconnected,
-              onChanged: (v) => widget.onSensorConfigChanged(
-                s.copyWith(
-                  externalPowerMeterConnected: v,
-                  powerMatchEnabled: v ? s.powerMatchEnabled : false,
-                ),
-              ),
+              connected: livePm != null || s.externalPowerMeterConnected,
+              statusText: statusFor(livePm, s.externalPowerMeterConnected),
+              onChanged: livePm != null
+                  ? null
+                  : (v) => widget.onSensorConfigChanged(
+                        s.copyWith(
+                          externalPowerMeterConnected: v,
+                          powerMatchEnabled: v ? s.powerMatchEnabled : false,
+                        ),
+                      ),
             ),
-            if (s.externalPowerMeterConnected)
+            if (showPowerMatch)
               Padding(
                 padding: const EdgeInsets.only(left: 24),
                 child: SwitchListTile(
@@ -718,13 +1058,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
               accent: AppColors.cadence,
               title: l10n.sensorCscTitle,
               subtitle: l10n.sensorCscSubtitle,
-              connected: s.cadenceSpeedConnected,
-              statusText: s.cadenceSpeedConnected
-                  ? l10n.sensorStatusConnected
-                  : l10n.sensorStatusDisconnected,
-              onChanged: (v) => widget.onSensorConfigChanged(
-                s.copyWith(cadenceSpeedConnected: v),
-              ),
+              connected: liveCsc != null || s.cadenceSpeedConnected,
+              statusText: statusFor(liveCsc, s.cadenceSpeedConnected),
+              onChanged: liveCsc != null
+                  ? null
+                  : (v) => widget.onSensorConfigChanged(
+                        s.copyWith(cadenceSpeedConnected: v),
+                      ),
             ),
             _SensorTile(
               tileKey: const Key('sensor_core_switch'),
@@ -732,13 +1072,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
               accent: AppColors.thermal,
               title: l10n.sensorCoreTitle,
               subtitle: l10n.sensorCoreSubtitle,
-              connected: s.coreTempConnected,
-              statusText: s.coreTempConnected
-                  ? l10n.sensorStatusConnected
-                  : l10n.sensorStatusDisconnected,
-              onChanged: (v) => widget.onSensorConfigChanged(
-                s.copyWith(coreTempConnected: v),
-              ),
+              connected: liveCore != null || s.coreTempConnected,
+              statusText: statusFor(liveCore, s.coreTempConnected),
+              onChanged: liveCore != null
+                  ? null
+                  : (v) => widget.onSensorConfigChanged(
+                        s.copyWith(coreTempConnected: v),
+                      ),
             ),
             _SensorTile(
               tileKey: const Key('sensor_pitch_switch'),
@@ -875,7 +1215,7 @@ class _SensorTile extends StatelessWidget {
   final String subtitle;
   final bool connected;
   final String statusText;
-  final ValueChanged<bool> onChanged;
+  final ValueChanged<bool>? onChanged;
 
   @override
   Widget build(BuildContext context) {

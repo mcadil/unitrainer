@@ -768,7 +768,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get settingsTrainerBleNote =>
-      'Univerzální konektor (FTMS, Tacx FE-C, starší Wahoo, virtuální výkon). Živé BLE skenování hardwaru přijde v M2; vyberte níže libovolný profil trenažéru pro okamžité otestování protokolu a úprav.';
+      'Univerzální konektor (FTMS, Tacx FE-C, starší Wahoo, virtuální výkon). Spárujte reálný trenažér výše pro živé BLE řízení, nebo vyberte profil níže pro simulaci a vlastní úpravy.';
 
   @override
   String get settingsActiveProtocol => 'Aktivní protokol';
@@ -805,7 +805,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get settingsSensorsBleNote =>
-      'V této alfa verzi jde jen o náhled UI — přepínače zatím neovládají skutečný BLE hardware ani simulovanou telemetrii. Živé BLE skenování a PowerMatch dorazí v M2.';
+      'Připojené BLE snímače se níže zobrazí jako Živé. PowerMatch je napojen přímo na Rust ERG regulaci; přepínače příslušenství bez živého hardwaru zůstávají jako simulace.';
 
   @override
   String get sensorHrTitle => 'Snímač tepové frekvence';
@@ -861,6 +861,11 @@ class AppLocalizationsCs extends AppLocalizations {
   String get sensorStatusDisconnected => 'Odpojeno';
 
   @override
+  String sensorStatusLiveConnected(String deviceName) {
+    return 'Živé BLE ($deviceName)';
+  }
+
+  @override
   String get tooltipShiftDown => 'Podřadit';
 
   @override
@@ -871,4 +876,71 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get rideModeSimulator => 'SIM';
+
+  @override
+  String get settingsBleCardTitle => 'Bluetooth zařízení (živé BLE)';
+
+  @override
+  String get settingsLiveBadge => 'Živé BLE';
+
+  @override
+  String get btnScanBle => 'Hledat zařízení';
+
+  @override
+  String get btnStopScan => 'Zastavit hledání';
+
+  @override
+  String get btnConnect => 'Připojit';
+
+  @override
+  String get btnDisconnect => 'Odpojit';
+
+  @override
+  String get bleStatusReady => 'Připraveno';
+
+  @override
+  String get bleStatusScanning => 'Hledání...';
+
+  @override
+  String get bleStatusOff => 'Bluetooth vypnuto';
+
+  @override
+  String get bleStatusPermissionDenied => 'Bez oprávnění';
+
+  @override
+  String get bleStatusUnsupported => 'Nedostupné';
+
+  @override
+  String get bleStatusError => 'Chyba Bluetooth';
+
+  @override
+  String get settingsBleAutoReconnect =>
+      'Automaticky znovu připojit odpojená zařízení';
+
+  @override
+  String get settingsBleShowAll => 'Zobrazit všechna BLE zařízení';
+
+  @override
+  String get settingsBleEmptyHint =>
+      'Klepněte na Hledat zařízení pro nalezení blízkých chytrých trenažérů, snímačů tepu, wattmetrů, rychlosti/kadence nebo CORE.';
+
+  @override
+  String settingsBleReconnecting(int attempt) {
+    return 'Opětovné připojování ($attempt)...';
+  }
+
+  @override
+  String get bleRoleTrainer => 'Trenažér';
+
+  @override
+  String get bleRoleHr => 'Tep';
+
+  @override
+  String get bleRolePower => 'Výkon';
+
+  @override
+  String get bleRoleCsc => 'CSC';
+
+  @override
+  String get bleRoleCore => 'CORE';
 }

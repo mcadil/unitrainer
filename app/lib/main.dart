@@ -15,6 +15,7 @@ import 'features/workouts/workouts_screen.dart';
 import 'hardware/ble_hardware_controller.dart';
 import 'hardware/ble_permissions.dart';
 import 'hardware/ble_transport.dart';
+import 'hardware/ble_uuids.dart';
 import 'l10n/l10n.dart';
 import 'models/ride_models.dart';
 import 'theme/app_theme.dart';
@@ -153,10 +154,29 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
     final liveNow = _useLiveBle;
     final liveChanged = liveNow != _lastUseLiveBle;
     _lastUseLiveBle = liveNow;
-    if (_showDebugOverlay || _selectedIndex == 4 || liveChanged) {
+
+    final livePm = _bleController.firstConnectedForRole(BleDeviceRole.powerMeter);
+    var resetPowerMatch = false;
+    if (livePm == null &&
+        !_sensorConfig.externalPowerMeterConnected &&
+        _sensorConfig.powerMatchEnabled) {
+      try {
+        _engine.setPowerMatchEnabled(false);
+        resetPowerMatch = true;
+      } on EngineFfiException catch (err) {
+        _showEngineError(err);
+      }
+    }
+
+    if (_showDebugOverlay || _selectedIndex == 4 || liveChanged || resetPowerMatch) {
       try {
         final snap = _engine.getDebugInfo();
-        setState(() => _debugSnapshot = snap);
+        setState(() {
+          _debugSnapshot = snap;
+          if (resetPowerMatch) {
+            _sensorConfig = _sensorConfig.copyWith(powerMatchEnabled: false);
+          }
+        });
       } on EngineFfiException catch (err) {
         _showEngineError(err);
       }
@@ -615,13 +635,27 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
         quirkProfiles: _quirkProfiles,
         connectorInfo: _debugSnapshot?.connector,
         sensorConfig: _sensorConfig,
+        bleController: _bleController,
         onProfileChanged: _updateRiderProfile,
         onBikeTypeChanged: _onBikeTypeChanged,
         onRidingPositionChanged: _onRidingPositionChanged,
         onConnectTrainerProfile: _selectSimulatedTrainerProfile,
         onApplyTrainerOverrides: _applyTrainerOverrides,
         onResetTrainerOverrides: _resetTrainerOverrides,
-        onSensorConfigChanged: (cfg) => setState(() => _sensorConfig = cfg),
+        onSensorConfigChanged: (cfg) {
+          final pmChanged =
+              cfg.powerMatchEnabled != _sensorConfig.powerMatchEnabled;
+          if (pmChanged) {
+            try {
+              _engine.setPowerMatchEnabled(cfg.powerMatchEnabled);
+              _refreshDebugSnapshotIfVisible();
+            } on EngineFfiException catch (err) {
+              _showEngineError(err);
+              return;
+            }
+          }
+          setState(() => _sensorConfig = cfg);
+        },
       ),
     ];
 
