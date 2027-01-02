@@ -28,5 +28,7 @@
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>UniTrainer uses Bluetooth to connect to smart cycling trainers, heart rate monitors, power meters, and cadence sensors.</string>
 </dict>
 </plist>

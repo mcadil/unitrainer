@@ -12,6 +12,7 @@ import 'features/routes/routes_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/sync/sync_screen.dart';
 import 'features/workouts/workouts_screen.dart';
+import 'hardware/ble_permissions.dart';
 import 'l10n/l10n.dart';
 import 'models/ride_models.dart';
 import 'theme/app_theme.dart';
@@ -28,6 +29,7 @@ class UniTrainerApp extends StatefulWidget {
     this.engine,
     this.libraryPath,
     this.locale,
+    this.wakelock,
   });
 
   /// Optional pre-opened engine injected by tests.
@@ -39,6 +41,9 @@ class UniTrainerApp extends StatefulWidget {
   /// Optional initial locale override (defaults to system locale, falling back to English).
   final Locale? locale;
 
+  /// Optional wake-lock controller injected by tests.
+  final RideWakelock? wakelock;
+
   @override
   State<UniTrainerApp> createState() => _UniTrainerAppState();
 }
@@ -46,6 +51,7 @@ class UniTrainerApp extends StatefulWidget {
 class _UniTrainerAppState extends State<UniTrainerApp> {
   late final UniTrainerEngine _engine;
   late final bool _ownsEngine;
+  late final RideWakelock _wakelock;
 
   final GlobalKey<ScaffoldMessengerState> _messengerKey =
       GlobalKey<ScaffoldMessengerState>();
@@ -90,6 +96,7 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
   void initState() {
     super.initState();
     _localeOverride = widget.locale;
+    _wakelock = widget.wakelock ?? RideWakelock();
     if (widget.engine != null) {
       _engine = widget.engine!;
       _ownsEngine = false;
@@ -104,6 +111,7 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
   @override
   void dispose() {
     _simTimer?.cancel();
+    unawaited(_wakelock.setEnabled(false));
     if (_ownsEngine) {
       _engine.dispose();
     }
@@ -201,6 +209,7 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
       });
     } on EngineFfiException catch (err) {
       _simTimer?.cancel();
+      unawaited(_wakelock.setEnabled(false));
       if (mounted) {
         setState(() {
           _isRunning = false;
@@ -237,6 +246,7 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
     if (!_isRunning) {
       _engine.setPaused(false);
       _startTimer();
+      unawaited(_wakelock.setEnabled(true));
       setState(() {
         _isRunning = true;
         _isPaused = false;
@@ -244,10 +254,12 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
     } else if (!_isPaused) {
       _simTimer?.cancel();
       _engine.setPaused(true);
+      unawaited(_wakelock.setEnabled(false));
       setState(() => _isPaused = true);
     } else {
       _engine.setPaused(false);
       _startTimer();
+      unawaited(_wakelock.setEnabled(true));
       setState(() => _isPaused = false);
     }
     _refreshDebugSnapshotIfVisible();
@@ -256,6 +268,7 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
   void _stopReset() {
     _simTimer?.cancel();
     _engine.resetSession();
+    unawaited(_wakelock.setEnabled(false));
     _recentPowerSamples.clear();
     _recentCoreTemps.clear();
     final status = _engine.getStatus();
@@ -332,6 +345,10 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
   void _startWorkoutByName(String name) {
     _engine.setPaused(false);
     _engine.loadWorkout(name);
+    if (_isRunning) {
+      _startTimer();
+      unawaited(_wakelock.setEnabled(true));
+    }
     setState(() {
       _isPaused = false;
       _activeWorkoutName = name;
@@ -346,6 +363,10 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
   void _startCustomWorkout(CustomWorkoutDefinition workout) {
     _engine.setPaused(false);
     _engine.loadCustomWorkout(workout);
+    if (_isRunning) {
+      _startTimer();
+      unawaited(_wakelock.setEnabled(true));
+    }
     setState(() {
       _isPaused = false;
       _activeWorkoutName = workout.name;
