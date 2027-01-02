@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:unitrainer_app/bridge/engine_ffi.dart';
 import 'package:unitrainer_app/features/workouts/workout_builder_screen.dart';
 import 'package:unitrainer_app/hardware/ble_transport.dart';
@@ -5,6 +7,8 @@ import 'package:unitrainer_app/hardware/ble_uuids.dart';
 import 'package:unitrainer_app/l10n/l10n.dart';
 import 'package:unitrainer_app/main.dart';
 import 'package:unitrainer_app/models/ride_models.dart';
+import 'package:unitrainer_app/storage/ride_file_exporter.dart';
+import 'package:unitrainer_app/storage/settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -661,4 +665,165 @@ void main() {
 
     expect(tester.takeException(), isNull);
   });
+
+  Future<void> verifyPersistenceAndFileExport(
+    WidgetTester tester, {
+    required Size viewportSize,
+  }) async {
+    final engine = UniTrainerEngine.open(libraryPath: _resolveLibraryPath());
+    addTearDown(engine.dispose);
+    final store = MemorySettingsStore(
+      const PersistedAppSettings(
+        riderProfile: RiderProfileModel(
+          riderMassKg: 82.5,
+          bikeMassKg: 9.5,
+          ftpWatts: 280.0,
+        ),
+        bikeType: BikeTypePreset.gravel,
+        localeCode: 'cs',
+        powerMatchEnabled: true,
+      ),
+    );
+    final exporter = _FakeRideFileExporter();
+
+    tester.view.physicalSize = viewportSize;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(
+      UniTrainerApp(
+        engine: engine,
+        bleTransport: _createFakeBle(tester),
+        settingsStore: store,
+        rideFileExporter: exporter,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Restored Czech locale, gravel bike + rider mass (82.5 + 9.5 = 92.0 kg), and PowerMatch.
+    expect(find.text('CS'), findsOneWidget);
+    expect(
+      engine.getDebugInfo().recentEvents.any((e) => e.contains('power match: ON')),
+      isTrue,
+    );
+    await tester.tap(find.text('Nastavení'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('92.0 kg'), findsOneWidget);
+
+    // Switch locale CS -> EN and verify debounced settings save-back runs.
+    await tester.tap(find.byKey(const Key('language_selector_btn')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('lang_option_en')));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(store.saveCount, greaterThanOrEqualTo(1));
+    expect(store.current?.localeCode, 'en');
+
+    // Seed telemetry on Sync tab (now in EN), verify empty-session message first,
+    // then Save .FIT, Share .GPX, dismissed share, and export error handling.
+    await tester.tap(find.text('Sync'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('save_fit_btn')));
+    await tester.tap(find.byKey(const Key('save_fit_btn')));
+    await tester.pumpAndSettle();
+    expect(exporter.savedFitCount, 0);
+    expect(find.textContaining('No samples recorded yet'), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const Key('seed_samples_btn')));
+    await tester.tap(find.byKey(const Key('seed_samples_btn')));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(const Key('save_fit_btn')));
+    await tester.tap(find.byKey(const Key('save_fit_btn')));
+    await tester.pumpAndSettle();
+    expect(exporter.savedFitCount, 1);
+    expect(find.textContaining('mock.fit'), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const Key('share_gpx_btn')));
+    await tester.tap(find.byKey(const Key('share_gpx_btn')));
+    await tester.pumpAndSettle();
+    expect(exporter.savedGpxCount, 1);
+    expect(exporter.sharedFiles, ['mock.gpx']);
+
+    exporter.shareReturns = false;
+    await tester.ensureVisible(find.byKey(const Key('share_fit_btn')));
+    await tester.tap(find.byKey(const Key('share_fit_btn')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Share canceled for mock.fit'), findsOneWidget);
+
+    exporter.throwOnSave = true;
+    await tester.ensureVisible(find.byKey(const Key('save_gpx_btn')));
+    await tester.tap(find.byKey(const Key('save_gpx_btn')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('File export failed:'), findsOneWidget);
+
+    expect(tester.takeException(), isNull);
+  }
+
+  testWidgets('Restores persisted settings and saves/shares ride files on desktop (1280x800)', (
+    tester,
+  ) async {
+    await verifyPersistenceAndFileExport(
+      tester,
+      viewportSize: const Size(1280, 800),
+    );
+  });
+
+  testWidgets('Restores persisted settings and saves/shares ride files on mobile (390x844)', (
+    tester,
+  ) async {
+    await verifyPersistenceAndFileExport(
+      tester,
+      viewportSize: const Size(390, 844),
+    );
+  });
+}
+
+class _FakeRideFileExporter implements RideFileExporter {
+  int savedFitCount = 0;
+  int savedGpxCount = 0;
+  bool shareReturns = true;
+  bool throwOnSave = false;
+  final List<String> sharedFiles = [];
+
+  @override
+  Future<ExportedRideFile> saveFit({
+    required String sessionName,
+    required Uint8List bytes,
+  }) async {
+    if (throwOnSave) throw StateError('disk full');
+    savedFitCount++;
+    return ExportedRideFile(
+      filePath: '/tmp/mock.fit',
+      fileName: 'mock.fit',
+      byteLength: bytes.length,
+    );
+  }
+
+  @override
+  Future<ExportedRideFile> saveGpx({
+    required String sessionName,
+    required String gpxXml,
+  }) async {
+    if (throwOnSave) throw StateError('disk full');
+    savedGpxCount++;
+    return ExportedRideFile(
+      filePath: '/tmp/mock.gpx',
+      fileName: 'mock.gpx',
+      byteLength: gpxXml.length,
+    );
+  }
+
+  @override
+  Future<bool> shareFile(
+    ExportedRideFile file, {
+    String? subject,
+    Rect? sharePositionOrigin,
+  }) async {
+    sharedFiles.add(file.fileName);
+    return shareReturns;
+  }
 }

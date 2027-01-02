@@ -1763,6 +1763,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'CORE'**
   String get bleRoleCore;
+
+  /// No description provided for @btnSaveFit.
+  ///
+  /// In en, this message translates to:
+  /// **'Save .FIT'**
+  String get btnSaveFit;
+
+  /// No description provided for @btnSaveGpx.
+  ///
+  /// In en, this message translates to:
+  /// **'Save .GPX'**
+  String get btnSaveGpx;
+
+  /// No description provided for @btnShareFit.
+  ///
+  /// In en, this message translates to:
+  /// **'Share .FIT'**
+  String get btnShareFit;
+
+  /// No description provided for @btnShareGpx.
+  ///
+  /// In en, this message translates to:
+  /// **'Share .GPX'**
+  String get btnShareGpx;
+
+  /// No description provided for @syncStatusSavedFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved {fileName} to {filePath}'**
+  String syncStatusSavedFile(String fileName, String filePath);
+
+  /// No description provided for @syncStatusSharedFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared {fileName}'**
+  String syncStatusSharedFile(String fileName);
+
+  /// No description provided for @syncStatusShareDismissed.
+  ///
+  /// In en, this message translates to:
+  /// **'Share canceled for {fileName}'**
+  String syncStatusShareDismissed(String fileName);
+
+  /// No description provided for @syncStatusExportError.
+  ///
+  /// In en, this message translates to:
+  /// **'File export failed: {error}'**
+  String syncStatusExportError(String error);
 }
 
 class _AppLocalizationsDelegate

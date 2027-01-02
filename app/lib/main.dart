@@ -18,6 +18,8 @@ import 'hardware/ble_transport.dart';
 import 'hardware/ble_uuids.dart';
 import 'l10n/l10n.dart';
 import 'models/ride_models.dart';
+import 'storage/ride_file_exporter.dart';
+import 'storage/settings_store.dart';
 import 'theme/app_theme.dart';
 
 void main() {
@@ -35,6 +37,8 @@ class UniTrainerApp extends StatefulWidget {
     this.wakelock,
     this.bleTransport,
     this.blePermissions,
+    this.settingsStore,
+    this.rideFileExporter,
   });
 
   /// Optional pre-opened engine injected by tests.
@@ -55,6 +59,12 @@ class UniTrainerApp extends StatefulWidget {
   /// Optional BLE permissions coordinator injected by tests.
   final BlePermissionsCoordinator? blePermissions;
 
+  /// Optional JSON settings persistence backend injected by tests.
+  final SettingsStore? settingsStore;
+
+  /// Optional `.fit`/`.gpx` local exporter & share backend injected by tests.
+  final RideFileExporter? rideFileExporter;
+
   @override
   State<UniTrainerApp> createState() => _UniTrainerAppState();
 }
@@ -64,11 +74,16 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
   late final bool _ownsEngine;
   late final RideWakelock _wakelock;
   late final BleHardwareController _bleController;
+  late final SettingsStore _settingsStore;
+  late final RideFileExporter _rideFileExporter;
 
   final GlobalKey<ScaffoldMessengerState> _messengerKey =
       GlobalKey<ScaffoldMessengerState>();
   final Stopwatch _tickStopwatch = Stopwatch();
   Timer? _simTimer;
+  Timer? _saveDebounce;
+  bool _hasLocalSettingsEdits = false;
+  bool _settingsDirty = false;
   int _selectedIndex = 0;
   Locale? _localeOverride;
 
@@ -76,6 +91,9 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
   BikeTypePreset _bikeType = BikeTypePreset.road;
   RidingPositionPreset _ridingPosition = RidingPositionPreset.hoods;
   SensorConnectionConfig _sensorConfig = const SensorConnectionConfig();
+  List<RememberedBleDevice> _rememberedBleDevices = const [];
+  String? _trainerProfileId;
+  QuirkOverridesInput? _trainerOverrides;
   List<WorkoutCatalogEntry> _workouts = const [];
   LoadedRouteInfo? _activeRoute;
   String? _activeRouteName;
@@ -106,6 +124,8 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
   String _engineVersion = '?';
 
   bool _lastUseLiveBle = false;
+  bool _lastAutoReconnect = true;
+  bool _hadLivePowerMeter = false;
 
   bool get _useLiveBle => _bleController.hasLiveOrReconnectingHardware;
 
@@ -114,6 +134,8 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
     super.initState();
     _localeOverride = widget.locale;
     _wakelock = widget.wakelock ?? RideWakelock();
+    _settingsStore = widget.settingsStore ?? FileSettingsStore();
+    _rideFileExporter = widget.rideFileExporter ?? LocalRideFileExporter();
     if (widget.engine != null) {
       _engine = widget.engine!;
       _ownsEngine = false;
@@ -127,11 +149,14 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
       transport: widget.bleTransport ?? const UniversalBleTransport(),
       permissions: widget.blePermissions,
     );
+    _lastAutoReconnect = _bleController.autoReconnect;
     _bleController.addListener(_onBleControllerChanged);
     _refreshCatalogAndStatus();
-    Future.microtask(() {
-      if (mounted) {
-        unawaited(_bleController.initialize());
+    Future.microtask(() async {
+      if (!mounted) return;
+      await _loadPersistedSettings();
+      if (mounted && !_engine.isDisposed) {
+        await _bleController.initialize();
       }
     });
   }
@@ -139,6 +164,11 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
   @override
   void dispose() {
     _simTimer?.cancel();
+    _saveDebounce?.cancel();
+    if (_settingsDirty) {
+      _settingsDirty = false;
+      unawaited(_settingsStore.save(_buildPersistedSettings()));
+    }
     _tickStopwatch.stop();
     _bleController.removeListener(_onBleControllerChanged);
     _bleController.dispose();
@@ -149,15 +179,181 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
     super.dispose();
   }
 
+  List<RememberedBleDevice> _rememberedDevicesFromConnected() =>
+      _bleController.connectedDevices
+          .map(
+            (d) => RememberedBleDevice(
+              deviceId: d.deviceId,
+              name: d.name,
+              roles: d.roles,
+              serviceUuids:
+                  d.services.map((s) => s.uuid).toList(growable: false),
+            ),
+          )
+          .toList(growable: false);
+
+  bool _sameRememberedDevice(RememberedBleDevice a, RememberedBleDevice b) {
+    if (a.deviceId != b.deviceId ||
+        a.name != b.name ||
+        a.roles.length != b.roles.length ||
+        !a.roles.containsAll(b.roles)) {
+      return false;
+    }
+    final aUuids = a.serviceUuids.toSet();
+    final bUuids = b.serviceUuids.toSet();
+    return aUuids.length == bUuids.length && aUuids.containsAll(bUuids);
+  }
+
+  /// Upserts [incoming] BLE devices by lowercase device ID, preserving
+  /// offline remembered devices up to a cap of 16 entries.
+  bool _mergeRememberedBleDevices(Iterable<RememberedBleDevice> incoming) {
+    final merged = List<RememberedBleDevice>.of(_rememberedBleDevices);
+    final indexByKey = <String, int>{
+      for (var i = 0; i < merged.length; i++)
+        merged[i].deviceId.toLowerCase(): i,
+    };
+    var changed = false;
+    for (final dev in incoming) {
+      if (dev.deviceId.isEmpty) continue;
+      final key = dev.deviceId.toLowerCase();
+      final existingIndex = indexByKey[key];
+      if (existingIndex != null) {
+        if (!_sameRememberedDevice(merged[existingIndex], dev)) {
+          merged[existingIndex] = dev;
+          changed = true;
+        }
+      } else {
+        indexByKey[key] = merged.length;
+        merged.add(dev);
+        changed = true;
+      }
+    }
+    if (merged.length > 16) {
+      merged.removeRange(0, merged.length - 16);
+      changed = true;
+    }
+    if (changed) {
+      _rememberedBleDevices = List<RememberedBleDevice>.unmodifiable(merged);
+    }
+    return changed;
+  }
+
+  PersistedAppSettings _buildPersistedSettings() {
+    _mergeRememberedBleDevices(_rememberedDevicesFromConnected());
+    return PersistedAppSettings(
+      riderProfile: _profile,
+      bikeType: _bikeType,
+      ridingPosition: _ridingPosition,
+      localeCode: _localeOverride?.languageCode,
+      smoothnessPreset: _smoothnessPreset,
+      uphillDifficulty: _uphillDifficulty,
+      downhillDifficulty: _downhillDifficulty,
+      fanMode: _fanMode,
+      powerMatchEnabled: _sensorConfig.powerMatchEnabled,
+      autoReconnectBle: _bleController.autoReconnect,
+      trainerProfileId: _trainerProfileId,
+      trainerOverrides: _trainerOverrides,
+      rememberedBleDevices: _rememberedBleDevices,
+    );
+  }
+
+  void _scheduleSettingsSave() {
+    _hasLocalSettingsEdits = true;
+    _settingsDirty = true;
+    _saveDebounce?.cancel();
+    _saveDebounce = Timer(const Duration(milliseconds: 300), () {
+      if (!mounted || !_settingsDirty) return;
+      _settingsDirty = false;
+      unawaited(_settingsStore.save(_buildPersistedSettings()));
+    });
+  }
+
+  Future<void> _loadPersistedSettings() async {
+    PersistedAppSettings? loaded;
+    try {
+      loaded = await _settingsStore.load();
+    } catch (_) {
+      return;
+    }
+    if (loaded == null || !mounted || _engine.isDisposed || _hasLocalSettingsEdits) {
+      return;
+    }
+
+    try {
+      _engine.setRiderProfile(loaded.riderProfile);
+      _engine.setShaperPreset(loaded.smoothnessPreset);
+      _engine.setDifficulty(
+        uphill: loaded.uphillDifficulty,
+        downhill: loaded.downhillDifficulty,
+      );
+      _engine.setFanMode(loaded.fanMode);
+      _engine.setPowerMatchEnabled(loaded.powerMatchEnabled);
+      if (loaded.trainerProfileId != null) {
+        final match = _quirkProfiles
+            .where((p) => p.id == loaded!.trainerProfileId)
+            .firstOrNull;
+        if (match != null) {
+          _engine.connectTrainer(
+            DiscoveredTrainerInput.fromProfile(match),
+            overrides: loaded.trainerOverrides,
+          );
+        } else if (loaded.trainerOverrides != null) {
+          _engine.setTrainerOverrides(loaded.trainerOverrides!);
+        }
+      } else if (loaded.trainerOverrides != null) {
+        _engine.setTrainerOverrides(loaded.trainerOverrides!);
+      }
+    } on EngineFfiException {
+      // Keep running with valid defaults if persisted values fail validation.
+    }
+
+    if (!mounted || _engine.isDisposed || _hasLocalSettingsEdits) return;
+    _mergeRememberedBleDevices(loaded.rememberedBleDevices);
+    _lastAutoReconnect = loaded.autoReconnectBle;
+    _bleController.setAutoReconnect(loaded.autoReconnectBle);
+    final updatedWorkouts = _engine.listWorkouts();
+    final debugSnapshot = _engine.getDebugInfo();
+    setState(() {
+      _profile = loaded!.riderProfile;
+      _bikeType = loaded.bikeType;
+      _ridingPosition = loaded.ridingPosition;
+      if (widget.locale == null && loaded.localeCode != null) {
+        _localeOverride = Locale(loaded.localeCode!);
+      }
+      _smoothnessPreset = loaded.smoothnessPreset;
+      _uphillDifficulty = loaded.uphillDifficulty;
+      _downhillDifficulty = loaded.downhillDifficulty;
+      _fanMode = loaded.fanMode;
+      _trainerProfileId = loaded.trainerProfileId;
+      _trainerOverrides = loaded.trainerOverrides;
+      _sensorConfig = _sensorConfig.copyWith(
+        powerMatchEnabled: loaded.powerMatchEnabled,
+      );
+      _workouts = updatedWorkouts;
+      _debugSnapshot = debugSnapshot;
+    });
+  }
+
   void _onBleControllerChanged() {
     if (!mounted || _engine.isDisposed) return;
     final liveNow = _useLiveBle;
     final liveChanged = liveNow != _lastUseLiveBle;
     _lastUseLiveBle = liveNow;
 
+    if (_bleController.autoReconnect != _lastAutoReconnect) {
+      _lastAutoReconnect = _bleController.autoReconnect;
+      _scheduleSettingsSave();
+    }
+    if (_mergeRememberedBleDevices(_rememberedDevicesFromConnected())) {
+      _scheduleSettingsSave();
+    }
+
     final livePm = _bleController.firstConnectedForRole(BleDeviceRole.powerMeter);
+    final hadLivePm = _hadLivePowerMeter;
+    _hadLivePowerMeter = livePm != null;
     var resetPowerMatch = false;
-    if (livePm == null &&
+    if (hadLivePm &&
+        livePm == null &&
         !_sensorConfig.externalPowerMeterConnected &&
         _sensorConfig.powerMatchEnabled) {
       try {
@@ -229,6 +425,9 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
   void _selectSimulatedTrainerProfile(DeviceQuirkProfileModel profile) {
     try {
       _engine.connectTrainer(DiscoveredTrainerInput.fromProfile(profile));
+      _trainerProfileId = profile.id;
+      _trainerOverrides = null;
+      _scheduleSettingsSave();
       _refreshDebugSnapshotIfVisible(force: true);
     } on EngineFfiException catch (err) {
       _showEngineError(err);
@@ -405,10 +604,12 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
     try {
       if (reconditionRoute && _activeRouteGpxXml != null) {
         _loadGpxRoute(_activeRouteName ?? 'Route', _activeRouteGpxXml!, preset);
+        _scheduleSettingsSave();
         return;
       }
       _engine.setShaperPreset(preset);
       setState(() => _smoothnessPreset = preset);
+      _scheduleSettingsSave();
       _refreshDebugSnapshotIfVisible();
     } on EngineFfiException catch (err) {
       _showEngineError(err);
@@ -469,6 +670,7 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
           _workouts = _engine.listWorkouts();
         }
       });
+      _scheduleSettingsSave();
       _refreshDebugSnapshotIfVisible();
     } on EngineFfiException catch (err) {
       _showEngineError(err);
@@ -499,6 +701,8 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
   void _applyTrainerOverrides(QuirkOverridesInput overrides) {
     try {
       _engine.setTrainerOverrides(overrides);
+      _trainerOverrides = overrides;
+      _scheduleSettingsSave();
       _refreshDebugSnapshotIfVisible(force: true);
     } on EngineFfiException catch (err) {
       _showEngineError(err);
@@ -508,6 +712,8 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
   void _resetTrainerOverrides() {
     try {
       _engine.setTrainerOverrides(const QuirkOverridesInput());
+      _trainerOverrides = null;
+      _scheduleSettingsSave();
       _refreshDebugSnapshotIfVisible(force: true);
     } on EngineFfiException catch (err) {
       _showEngineError(err);
@@ -520,6 +726,49 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
 
   Uint8List? _exportFit() => _engine.exportFit();
   String? _exportGpx() => _engine.exportGpx();
+
+  Future<ExportedRideFile?> _saveFitFile() async {
+    if (_engine.isDisposed) return null;
+    final bytes = _engine.exportFit();
+    if (bytes == null) return null;
+    return _rideFileExporter.saveFit(
+      sessionName: _sessionName,
+      bytes: bytes,
+    );
+  }
+
+  Future<ExportedRideFile?> _saveGpxFile() async {
+    if (_engine.isDisposed) return null;
+    final xml = _engine.exportGpx();
+    if (xml == null) return null;
+    return _rideFileExporter.saveGpx(
+      sessionName: _sessionName,
+      gpxXml: xml,
+    );
+  }
+
+  Future<ExportedRideFile?> _shareFitFile({Rect? sharePositionOrigin}) async {
+    final saved = await _saveFitFile();
+    if (saved == null || !mounted) return saved;
+    final shared = await _rideFileExporter.shareFile(
+      saved,
+      subject: _sessionName,
+      sharePositionOrigin: sharePositionOrigin,
+    );
+    return saved.withShareDismissed(!shared);
+  }
+
+  Future<ExportedRideFile?> _shareGpxFile({Rect? sharePositionOrigin}) async {
+    final saved = await _saveGpxFile();
+    if (saved == null || !mounted) return saved;
+    final shared = await _rideFileExporter.shareFile(
+      saved,
+      subject: _sessionName,
+      sharePositionOrigin: sharePositionOrigin,
+    );
+    return saved.withShareDismissed(!shared);
+  }
+
   SessionSummaryModel? _getSummary() {
     if (_sampleCount == 0) return null;
     return _engine.getSummary();
@@ -583,11 +832,13 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
             _uphillDifficulty = up;
             _downhillDifficulty = down;
           });
+          _scheduleSettingsSave();
           _refreshDebugSnapshotIfVisible();
         },
         onFanModeChanged: (mode) {
           _engine.setFanMode(mode);
           setState(() => _fanMode = mode);
+          _scheduleSettingsSave();
           _refreshDebugSnapshotIfVisible();
         },
         onToggleRawOverlay: (val) => setState(() => _showRawOverlay = val),
@@ -625,6 +876,10 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
         sampleCount: _sampleCount,
         onExportFit: _exportFit,
         onExportGpx: _exportGpx,
+        onSaveFit: _saveFitFile,
+        onSaveGpx: _saveGpxFile,
+        onShareFit: _shareFitFile,
+        onShareGpx: _shareGpxFile,
         onGetSummary: _getSummary,
         onSeedSampleTelemetry: _seedSampleTelemetry,
       ),
@@ -655,6 +910,9 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
             }
           }
           setState(() => _sensorConfig = cfg);
+          if (pmChanged) {
+            _scheduleSettingsSave();
+          }
         },
       ),
     ];
@@ -747,8 +1005,10 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
                   key: const Key('language_selector_btn'),
                   tooltip: l10n.languageTooltip,
                   initialValue: Locale(currentLangCode == 'cs' ? 'cs' : 'en'),
-                  onSelected: (locale) =>
-                      setState(() => _localeOverride = locale),
+                  onSelected: (locale) {
+                    setState(() => _localeOverride = locale);
+                    _scheduleSettingsSave();
+                  },
                   itemBuilder: (_) => [
                     PopupMenuItem<Locale>(
                       key: const Key('lang_option_en'),

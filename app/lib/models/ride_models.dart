@@ -841,6 +841,31 @@ class RiderProfileModel {
         'drag_area_cda_m2': dragAreaCdaM2,
         'wheel_circumference_m': wheelCircumferenceM,
       };
+
+  static double _clampNum(
+    Object? raw,
+    double fallback,
+    double minVal,
+    double maxVal,
+  ) {
+    final v = (raw is num && raw.isFinite) ? raw.toDouble() : fallback;
+    return v.clamp(minVal, maxVal).toDouble();
+  }
+
+  factory RiderProfileModel.fromJson(Map<String, dynamic> json) {
+    return RiderProfileModel(
+      riderMassKg: _clampNum(json['rider_mass_kg'], 75.0, 40.0, 150.0),
+      bikeMassKg: _clampNum(json['bike_mass_kg'], 8.5, 5.0, 20.0),
+      ftpWatts: _clampNum(json['ftp_watts'], 250.0, 80.0, 500.0),
+      maxHeartRateBpm:
+          _clampNum(json['max_heart_rate_bpm'], 190.0, 120.0, 220.0).round(),
+      rollingResistanceCrr:
+          _clampNum(json['rolling_resistance_crr'], 0.004, 0.002, 0.015),
+      dragAreaCdaM2: _clampNum(json['drag_area_cda_m2'], 0.32, 0.18, 0.55),
+      wheelCircumferenceM:
+          _clampNum(json['wheel_circumference_m'], 2.096, 1.9, 2.4),
+    );
+  }
 }
 
 /// BLE service UUID constants matching `rust/crates/protocol-drivers/src/transport.rs`.
@@ -1199,6 +1224,24 @@ class QuirkOverridesInput {
         if (supportsNegativeGrade != null)
           'supports_negative_grade': supportsNegativeGrade,
       };
+
+  factory QuirkOverridesInput.fromJson(Map<String, dynamic> json) {
+    final period = json['min_command_period_ms'];
+    final lag = json['erg_response_lag_seconds'];
+    final bias = json['grade_scale_bias'];
+    final neg = json['supports_negative_grade'];
+    final proto = json['preferred_protocol'];
+    return QuirkOverridesInput(
+      preferredProtocol: proto is String && proto.isNotEmpty ? proto : null,
+      minCommandPeriodMs:
+          period is num && period.isFinite ? period.round().clamp(100, 2000) : null,
+      ergResponseLagSeconds:
+          lag is num && lag.isFinite ? lag.toDouble().clamp(0.5, 6.0) : null,
+      gradeScaleBias:
+          bias is num && bias.isFinite ? bias.toDouble().clamp(0.5, 1.5) : null,
+      supportsNegativeGrade: neg is bool ? neg : null,
+    );
+  }
 }
 
 /// Encoded outbound GATT frame polled from Rust for live BLE dispatch.

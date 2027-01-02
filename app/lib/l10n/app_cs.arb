@@ -281,5 +281,13 @@
   "bleRoleHr": "Tep",
   "bleRolePower": "Výkon",
   "bleRoleCsc": "CSC",
-  "bleRoleCore": "CORE"
+  "bleRoleCore": "CORE",
+  "btnSaveFit": "Uložit .FIT",
+  "btnSaveGpx": "Uložit .GPX",
+  "btnShareFit": "Sdílet .FIT",
+  "btnShareGpx": "Sdílet .GPX",
+  "syncStatusSavedFile": "Uloženo {fileName} do {filePath}",
+  "syncStatusSharedFile": "Sdíleno {fileName}",
+  "syncStatusShareDismissed": "Sdílení zrušeno pro {fileName}",
+  "syncStatusExportError": "Export souboru selhal: {error}"
 }

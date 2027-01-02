@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -5,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../../models/ride_models.dart';
+import '../../storage/ride_file_exporter.dart';
 import '../../theme/app_theme.dart';
 
 /// Computes the standard Garmin FIT nibble-table CRC-16 checksum.
@@ -55,6 +57,10 @@ class SyncScreen extends StatefulWidget {
     required this.onExportGpx,
     required this.onGetSummary,
     required this.onSeedSampleTelemetry,
+    this.onSaveFit,
+    this.onSaveGpx,
+    this.onShareFit,
+    this.onShareGpx,
   });
 
   final int sampleCount;
@@ -62,6 +68,12 @@ class SyncScreen extends StatefulWidget {
   final String? Function() onExportGpx;
   final SessionSummaryModel? Function() onGetSummary;
   final VoidCallback onSeedSampleTelemetry;
+  final Future<ExportedRideFile?> Function()? onSaveFit;
+  final Future<ExportedRideFile?> Function()? onSaveGpx;
+  final Future<ExportedRideFile?> Function({Rect? sharePositionOrigin})?
+      onShareFit;
+  final Future<ExportedRideFile?> Function({Rect? sharePositionOrigin})?
+      onShareGpx;
 
   @override
   State<SyncScreen> createState() => _SyncScreenState();
@@ -72,6 +84,7 @@ class _SyncScreenState extends State<SyncScreen> {
   String? _lastGpxXml;
   SessionSummaryModel? _summary;
   String? _statusMessage;
+  bool _busyFileOp = false;
 
   @override
   void didUpdateWidget(covariant SyncScreen oldWidget) {
@@ -132,6 +145,53 @@ class _SyncScreenState extends State<SyncScreen> {
     });
   }
 
+  Rect? _buttonRect(BuildContext btnContext) {
+    final box = btnContext.findRenderObject();
+    if (box is RenderBox && box.hasSize) {
+      return box.localToGlobal(Offset.zero) & box.size;
+    }
+    return null;
+  }
+
+  Future<void> _runFileAction(
+    Future<ExportedRideFile?> Function() action, {
+    required bool isShare,
+    required bool isFit,
+  }) async {
+    if (_busyFileOp) return;
+    setState(() => _busyFileOp = true);
+    try {
+      final exported = await action();
+      if (!mounted) return;
+      final l10n = context.l10n;
+      if (exported == null) {
+        setState(
+          () => _statusMessage =
+              isFit ? l10n.syncStatusNoSamples : l10n.syncStatusNoGpx,
+        );
+        return;
+      }
+      setState(() {
+        if (isShare) {
+          _statusMessage = exported.shareDismissed
+              ? l10n.syncStatusShareDismissed(exported.fileName)
+              : l10n.syncStatusSharedFile(exported.fileName);
+        } else {
+          _statusMessage =
+              l10n.syncStatusSavedFile(exported.fileName, exported.filePath);
+        }
+      });
+    } catch (err) {
+      if (!mounted) return;
+      final l10n = context.l10n;
+      setState(() => _statusMessage = l10n.syncStatusExportError(err.toString()));
+    } finally {
+      if (mounted) {
+        setState(() => _busyFileOp = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -178,6 +238,80 @@ class _SyncScreenState extends State<SyncScreen> {
                         icon: const Icon(Icons.route),
                         label: Text(l10n.btnExportGpx),
                       ),
+                      if (widget.onSaveFit != null)
+                        OutlinedButton.icon(
+                          key: const Key('save_fit_btn'),
+                          onPressed: _busyFileOp
+                              ? null
+                              : () => unawaited(
+                                    _runFileAction(
+                                      widget.onSaveFit!,
+                                      isShare: false,
+                                      isFit: true,
+                                    ),
+                                  ),
+                          icon: const Icon(Icons.save_alt, size: 18),
+                          label: Text(l10n.btnSaveFit),
+                        ),
+                      if (widget.onSaveGpx != null)
+                        OutlinedButton.icon(
+                          key: const Key('save_gpx_btn'),
+                          onPressed: _busyFileOp
+                              ? null
+                              : () => unawaited(
+                                    _runFileAction(
+                                      widget.onSaveGpx!,
+                                      isShare: false,
+                                      isFit: false,
+                                    ),
+                                  ),
+                          icon: const Icon(Icons.save_alt, size: 18),
+                          label: Text(l10n.btnSaveGpx),
+                        ),
+                      if (widget.onShareFit != null)
+                        Builder(
+                          builder: (btnContext) => OutlinedButton.icon(
+                            key: const Key('share_fit_btn'),
+                            onPressed: _busyFileOp
+                                ? null
+                                : () {
+                                    final origin = _buttonRect(btnContext);
+                                    unawaited(
+                                      _runFileAction(
+                                        () => widget.onShareFit!(
+                                          sharePositionOrigin: origin,
+                                        ),
+                                        isShare: true,
+                                        isFit: true,
+                                      ),
+                                    );
+                                  },
+                            icon: const Icon(Icons.share, size: 18),
+                            label: Text(l10n.btnShareFit),
+                          ),
+                        ),
+                      if (widget.onShareGpx != null)
+                        Builder(
+                          builder: (btnContext) => OutlinedButton.icon(
+                            key: const Key('share_gpx_btn'),
+                            onPressed: _busyFileOp
+                                ? null
+                                : () {
+                                    final origin = _buttonRect(btnContext);
+                                    unawaited(
+                                      _runFileAction(
+                                        () => widget.onShareGpx!(
+                                          sharePositionOrigin: origin,
+                                        ),
+                                        isShare: true,
+                                        isFit: false,
+                                      ),
+                                    );
+                                  },
+                            icon: const Icon(Icons.share, size: 18),
+                            label: Text(l10n.btnShareGpx),
+                          ),
+                        ),
                       if (widget.sampleCount == 0)
                         OutlinedButton.icon(
                           key: const Key('seed_samples_btn'),

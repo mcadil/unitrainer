@@ -939,4 +939,36 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bleRoleCore => 'CORE';
+
+  @override
+  String get btnSaveFit => 'Save .FIT';
+
+  @override
+  String get btnSaveGpx => 'Save .GPX';
+
+  @override
+  String get btnShareFit => 'Share .FIT';
+
+  @override
+  String get btnShareGpx => 'Share .GPX';
+
+  @override
+  String syncStatusSavedFile(String fileName, String filePath) {
+    return 'Saved $fileName to $filePath';
+  }
+
+  @override
+  String syncStatusSharedFile(String fileName) {
+    return 'Shared $fileName';
+  }
+
+  @override
+  String syncStatusShareDismissed(String fileName) {
+    return 'Share canceled for $fileName';
+  }
+
+  @override
+  String syncStatusExportError(String error) {
+    return 'File export failed: $error';
+  }
 }

@@ -943,4 +943,36 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get bleRoleCore => 'CORE';
+
+  @override
+  String get btnSaveFit => 'Uložit .FIT';
+
+  @override
+  String get btnSaveGpx => 'Uložit .GPX';
+
+  @override
+  String get btnShareFit => 'Sdílet .FIT';
+
+  @override
+  String get btnShareGpx => 'Sdílet .GPX';
+
+  @override
+  String syncStatusSavedFile(String fileName, String filePath) {
+    return 'Uloženo $fileName do $filePath';
+  }
+
+  @override
+  String syncStatusSharedFile(String fileName) {
+    return 'Sdíleno $fileName';
+  }
+
+  @override
+  String syncStatusShareDismissed(String fileName) {
+    return 'Sdílení zrušeno pro $fileName';
+  }
+
+  @override
+  String syncStatusExportError(String error) {
+    return 'Export souboru selhal: $error';
+  }
 }

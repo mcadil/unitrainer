@@ -463,5 +463,34 @@
   "bleRoleHr": "HR",
   "bleRolePower": "Power",
   "bleRoleCsc": "CSC",
-  "bleRoleCore": "CORE"
+  "bleRoleCore": "CORE",
+  "btnSaveFit": "Save .FIT",
+  "btnSaveGpx": "Save .GPX",
+  "btnShareFit": "Share .FIT",
+  "btnShareGpx": "Share .GPX",
+  "syncStatusSavedFile": "Saved {fileName} to {filePath}",
+  "@syncStatusSavedFile": {
+    "placeholders": {
+      "fileName": { "type": "String" },
+      "filePath": { "type": "String" }
+    }
+  },
+  "syncStatusSharedFile": "Shared {fileName}",
+  "@syncStatusSharedFile": {
+    "placeholders": {
+      "fileName": { "type": "String" }
+    }
+  },
+  "syncStatusShareDismissed": "Share canceled for {fileName}",
+  "@syncStatusShareDismissed": {
+    "placeholders": {
+      "fileName": { "type": "String" }
+    }
+  },
+  "syncStatusExportError": "File export failed: {error}",
+  "@syncStatusExportError": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  }
 }
