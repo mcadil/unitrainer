@@ -429,5 +429,7 @@
   "sensorStatusConnected": "Simulated (UI preview)",
   "sensorStatusDisconnected": "Disconnected",
   "tooltipShiftDown": "Shift down",
-  "tooltipShiftUp": "Shift up"
+  "tooltipShiftUp": "Shift up",
+  "rideModeLiveBle": "LIVE BLE",
+  "rideModeSimulator": "SIM"
 }

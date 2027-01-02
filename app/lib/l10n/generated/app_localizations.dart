@@ -1619,6 +1619,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Shift up'**
   String get tooltipShiftUp;
+
+  /// No description provided for @rideModeLiveBle.
+  ///
+  /// In en, this message translates to:
+  /// **'LIVE BLE'**
+  String get rideModeLiveBle;
+
+  /// No description provided for @rideModeSimulator.
+  ///
+  /// In en, this message translates to:
+  /// **'SIM'**
+  String get rideModeSimulator;
 }
 
 class _AppLocalizationsDelegate

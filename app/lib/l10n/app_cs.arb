@@ -257,5 +257,7 @@
   "sensorStatusConnected": "Simulováno (náhled UI)",
   "sensorStatusDisconnected": "Odpojeno",
   "tooltipShiftDown": "Podřadit",
-  "tooltipShiftUp": "Přeřadit nahoru"
+  "tooltipShiftUp": "Přeřadit nahoru",
+  "rideModeLiveBle": "ŽIVÉ BLE",
+  "rideModeSimulator": "SIM"
 }

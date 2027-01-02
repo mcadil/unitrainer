@@ -192,7 +192,16 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    await tester.pumpWidget(UniTrainerApp(engine: engine, wakelock: wakelock));
+    final transport = FakeBleTransport();
+    addTearDown(transport.dispose);
+
+    await tester.pumpWidget(
+      UniTrainerApp(
+        engine: engine,
+        wakelock: wakelock,
+        bleTransport: transport,
+      ),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('ride_play_pause_btn')));

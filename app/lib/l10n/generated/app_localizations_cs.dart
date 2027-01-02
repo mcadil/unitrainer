@@ -865,4 +865,10 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get tooltipShiftUp => 'Přeřadit nahoru';
+
+  @override
+  String get rideModeLiveBle => 'ŽIVÉ BLE';
+
+  @override
+  String get rideModeSimulator => 'SIM';
 }

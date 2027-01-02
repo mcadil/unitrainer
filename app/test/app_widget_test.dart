@@ -6,12 +6,20 @@ import 'package:unitrainer_app/models/ride_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'fake_ble_transport.dart';
+
 String _resolveLibraryPath() {
   final path = UniTrainerEngine.resolveDesktopDevLibraryPath();
   if (path == null) {
     throw StateError('Run "cargo build -p app-ffi" in ../rust first.');
   }
   return path;
+}
+
+FakeBleTransport _createFakeBle(WidgetTester tester) {
+  final transport = FakeBleTransport();
+  addTearDown(transport.dispose);
+  return transport;
 }
 
 Future<void> _pumpAppAcrossAllTabs(
@@ -21,6 +29,7 @@ Future<void> _pumpAppAcrossAllTabs(
 }) async {
   final engine = UniTrainerEngine.open(libraryPath: _resolveLibraryPath());
   addTearDown(engine.dispose);
+  final ble = _createFakeBle(tester);
 
   tester.view.physicalSize = viewportSize;
   tester.view.devicePixelRatio = 1.0;
@@ -29,7 +38,7 @@ Future<void> _pumpAppAcrossAllTabs(
     tester.view.resetDevicePixelRatio();
   });
 
-  await tester.pumpWidget(UniTrainerApp(engine: engine));
+  await tester.pumpWidget(UniTrainerApp(engine: engine, bleTransport: ble));
   await tester.pumpAndSettle();
 
   // Confirm pitch displays % grade unit (not degrees).
@@ -176,7 +185,9 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    await tester.pumpWidget(UniTrainerApp(engine: engine));
+    await tester.pumpWidget(
+      UniTrainerApp(engine: engine, bleTransport: _createFakeBle(tester)),
+    );
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('debug_info_overlay')), findsNothing);
@@ -233,7 +244,11 @@ void main() {
     });
 
     await tester.pumpWidget(
-      UniTrainerApp(engine: engine, locale: const Locale('en')),
+      UniTrainerApp(
+        engine: engine,
+        locale: const Locale('en'),
+        bleTransport: _createFakeBle(tester),
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -315,7 +330,11 @@ void main() {
     });
 
     await tester.pumpWidget(
-      UniTrainerApp(engine: engine, locale: const Locale('en')),
+      UniTrainerApp(
+        engine: engine,
+        locale: const Locale('en'),
+        bleTransport: _createFakeBle(tester),
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -470,7 +489,11 @@ void main() {
     });
 
     await tester.pumpWidget(
-      UniTrainerApp(engine: engine, locale: const Locale('en')),
+      UniTrainerApp(
+        engine: engine,
+        locale: const Locale('en'),
+        bleTransport: _createFakeBle(tester),
+      ),
     );
     await tester.pumpAndSettle();
 

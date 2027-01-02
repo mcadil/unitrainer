@@ -12,7 +12,9 @@ import 'features/routes/routes_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/sync/sync_screen.dart';
 import 'features/workouts/workouts_screen.dart';
+import 'hardware/ble_hardware_controller.dart';
 import 'hardware/ble_permissions.dart';
+import 'hardware/ble_transport.dart';
 import 'l10n/l10n.dart';
 import 'models/ride_models.dart';
 import 'theme/app_theme.dart';
@@ -30,6 +32,8 @@ class UniTrainerApp extends StatefulWidget {
     this.libraryPath,
     this.locale,
     this.wakelock,
+    this.bleTransport,
+    this.blePermissions,
   });
 
   /// Optional pre-opened engine injected by tests.
@@ -44,6 +48,12 @@ class UniTrainerApp extends StatefulWidget {
   /// Optional wake-lock controller injected by tests.
   final RideWakelock? wakelock;
 
+  /// Optional BLE transport injected by tests.
+  final BleHardwareTransport? bleTransport;
+
+  /// Optional BLE permissions coordinator injected by tests.
+  final BlePermissionsCoordinator? blePermissions;
+
   @override
   State<UniTrainerApp> createState() => _UniTrainerAppState();
 }
@@ -52,9 +62,11 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
   late final UniTrainerEngine _engine;
   late final bool _ownsEngine;
   late final RideWakelock _wakelock;
+  late final BleHardwareController _bleController;
 
   final GlobalKey<ScaffoldMessengerState> _messengerKey =
       GlobalKey<ScaffoldMessengerState>();
+  final Stopwatch _tickStopwatch = Stopwatch();
   Timer? _simTimer;
   int _selectedIndex = 0;
   Locale? _localeOverride;
@@ -92,6 +104,10 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
   String _sessionName = 'UniTrainer Ride';
   String _engineVersion = '?';
 
+  bool _lastUseLiveBle = false;
+
+  bool get _useLiveBle => _bleController.hasLiveOrReconnectingHardware;
+
   @override
   void initState() {
     super.initState();
@@ -105,17 +121,46 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
       _ownsEngine = true;
     }
     _engineVersion = _engine.version;
+    _bleController = BleHardwareController(
+      engine: _engine,
+      transport: widget.bleTransport ?? const UniversalBleTransport(),
+      permissions: widget.blePermissions,
+    );
+    _bleController.addListener(_onBleControllerChanged);
     _refreshCatalogAndStatus();
+    Future.microtask(() {
+      if (mounted) {
+        unawaited(_bleController.initialize());
+      }
+    });
   }
 
   @override
   void dispose() {
     _simTimer?.cancel();
+    _tickStopwatch.stop();
+    _bleController.removeListener(_onBleControllerChanged);
+    _bleController.dispose();
     unawaited(_wakelock.setEnabled(false));
     if (_ownsEngine) {
       _engine.dispose();
     }
     super.dispose();
+  }
+
+  void _onBleControllerChanged() {
+    if (!mounted || _engine.isDisposed) return;
+    final liveNow = _useLiveBle;
+    final liveChanged = liveNow != _lastUseLiveBle;
+    _lastUseLiveBle = liveNow;
+    if (_showDebugOverlay || _selectedIndex == 4 || liveChanged) {
+      try {
+        final snap = _engine.getDebugInfo();
+        setState(() => _debugSnapshot = snap);
+      } on EngineFfiException catch (err) {
+        _showEngineError(err);
+      }
+    }
   }
 
   void _refreshCatalogAndStatus() {
@@ -173,10 +218,16 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
   void _stepSimulation(double dtSeconds) {
     if (!mounted) return;
     try {
-      final snap = _engine.stepSimulated(
-        riderPowerWatts: _simulatorPowerWatts,
-        dtSeconds: dtSeconds,
-      );
+      final TickSnapshot snap;
+      if (_useLiveBle) {
+        snap = _engine.stepLiveHardware(dtSeconds: dtSeconds);
+        unawaited(_bleController.flushOutboundWrites());
+      } else {
+        snap = _engine.stepSimulated(
+          riderPowerWatts: _simulatorPowerWatts,
+          dtSeconds: dtSeconds,
+        );
+      }
       final status = _engine.getStatus();
       final debugSnapshot = _showDebugOverlay ? _engine.getDebugInfo() : null;
       if (!_isPaused) {
@@ -209,6 +260,7 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
       });
     } on EngineFfiException catch (err) {
       _simTimer?.cancel();
+      _tickStopwatch.stop();
       unawaited(_wakelock.setEnabled(false));
       if (mounted) {
         setState(() {
@@ -233,12 +285,19 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
 
   void _startTimer() {
     _simTimer?.cancel();
+    _tickStopwatch
+      ..reset()
+      ..start();
     _simTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) {
         _simTimer?.cancel();
+        _tickStopwatch.stop();
         return;
       }
-      _stepSimulation(1.0);
+      final elapsedUs = _tickStopwatch.elapsedMicroseconds;
+      _tickStopwatch.reset();
+      final dt = _useLiveBle ? (elapsedUs / 1e6).clamp(0.1, 5.0) : 1.0;
+      _stepSimulation(dt);
     });
   }
 
@@ -253,6 +312,7 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
       });
     } else if (!_isPaused) {
       _simTimer?.cancel();
+      _tickStopwatch.stop();
       _engine.setPaused(true);
       unawaited(_wakelock.setEnabled(false));
       setState(() => _isPaused = true);
@@ -267,6 +327,7 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
 
   void _stopReset() {
     _simTimer?.cancel();
+    _tickStopwatch.stop();
     _engine.resetSession();
     unawaited(_wakelock.setEnabled(false));
     _recentPowerSamples.clear();
@@ -478,8 +539,12 @@ class _UniTrainerAppState extends State<UniTrainerApp> {
         activeWorkoutName: _activeWorkoutName,
         isRampTestActive: _isRampTestActive,
         lapCount: _lapCount,
+        isLiveBleMode: _useLiveBle,
         onTogglePlayPause: _togglePlayPause,
-        onStepOneSecond: () => _stepSimulation(1.0),
+        onStepOneSecond: () {
+          _tickStopwatch.reset();
+          _stepSimulation(1.0);
+        },
         onStopReset: _stopReset,
         onMarkLap: _markLap,
         onSimulatorPowerChanged: (w) => setState(() => _simulatorPowerWatts = w),

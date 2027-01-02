@@ -862,4 +862,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tooltipShiftUp => 'Shift up';
+
+  @override
+  String get rideModeLiveBle => 'LIVE BLE';
+
+  @override
+  String get rideModeSimulator => 'SIM';
 }

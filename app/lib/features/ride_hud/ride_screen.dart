@@ -44,6 +44,7 @@ class RideScreen extends StatelessWidget {
     required this.onTriggerRampFailure,
     required this.onApplyFtpResult,
     required this.onQuickLoadSampleRoute,
+    this.isLiveBleMode = false,
   });
 
   final String sessionName;
@@ -65,6 +66,7 @@ class RideScreen extends StatelessWidget {
   final String? activeWorkoutName;
   final bool isRampTestActive;
   final int lapCount;
+  final bool isLiveBleMode;
 
   final VoidCallback onTogglePlayPause;
   final VoidCallback onStepOneSecond;
@@ -193,11 +195,44 @@ class RideScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  sessionName,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      sessionName,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                    Chip(
+                      key: const Key('ride_mode_chip'),
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      avatar: Icon(
+                        isLiveBleMode
+                            ? Icons.bluetooth_connected
+                            : Icons.science_outlined,
+                        size: 14,
+                        color: isLiveBleMode
+                            ? AppColors.positive
+                            : AppColors.textSecondary,
                       ),
+                      label: Text(
+                        isLiveBleMode
+                            ? l10n.rideModeLiveBle
+                            : l10n.rideModeSimulator,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: isLiveBleMode
+                              ? AppColors.positive
+                              : AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 Text(
                   l10n.rideHeaderMetrics(
